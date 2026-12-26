@@ -1,0 +1,113 @@
+{
+  "backingScale" : 1,
+  "plays" : [
+    {
+      "curveText" : ".spring(response: 0.35, dampingFraction: 0.8)",
+      "droppedFrames" : 0,
+      "frameCount" : 77,
+      "label" : "A",
+      "maxAbsProgressDiff" : 1.1102230246251565e-16,
+      "maxGapMs" : 6.2515002209693193,
+      "meanGapMs" : 6.2515000003929204,
+      "play" : 1,
+      "playRefreshIntervalMs" : 6.2514999881386757
+    },
+    {
+      "curveText" : ".spring(response: 0.30, dampingFraction: 0.8)",
+      "droppedFrames" : 0,
+      "frameCount" : 66,
+      "label" : "B",
+      "maxAbsProgressDiff" : 1.1102230246251565e-16,
+      "maxGapMs" : 6.2515002209693193,
+      "meanGapMs" : 6.2514999988847055,
+      "play" : 2,
+      "playRefreshIntervalMs" : 6.2514999881386757
+    },
+    {
+      "curveText" : "B: .spring(response: 0.30, dampingFraction: 0.8)",
+      "droppedFrames" : 0,
+      "frameCount" : 66,
+      "label" : "X",
+      "maxAbsProgressDiff" : 1.1102230246251565e-16,
+      "maxGapMs" : 6.2515002209693193,
+      "meanGapMs" : 6.2514999988847055,
+      "play" : 3,
+      "playRefreshIntervalMs" : 6.2514999881386757
+    },
+    {
+      "curveText" : ".spring(response: 0.35, dampingFraction: 0.8)",
+      "droppedFrames" : 0,
+      "frameCount" : 77,
+      "label" : "A",
+      "maxAbsProgressDiff" : 1.1102230246251565e-16,
+      "maxGapMs" : 6.2515002209693193,
+      "meanGapMs" : 6.2515000003929204,
+      "play" : 4,
+      "playRefreshIntervalMs" : 6.2514999881386757
+    },
+    {
+      "curveText" : ".spring(response: 0.30, dampingFraction: 0.8)",
+      "droppedFrames" : 0,
+      "frameCount" : 66,
+      "label" : "B",
+      "maxAbsProgressDiff" : 1.1102230246251565e-16,
+      "maxGapMs" : 6.2515002209693193,
+      "meanGapMs" : 6.2514999988847055,
+      "play" : 5,
+      "playRefreshIntervalMs" : 6.2514999881386757
+    },
+    {
+      "curveText" : "A: .spring(response: 0.35, dampingFraction: 0.8)",
+      "droppedFrames" : 0,
+      "frameCount" : 77,
+      "label" : "X",
+      "maxAbsProgressDiff" : 1.1102230246251565e-16,
+      "maxGapMs" : 6.2515002209693193,
+      "meanGapMs" : 6.2515000003929204,
+      "play" : 6,
+      "playRefreshIntervalMs" : 6.2514999881386757
+    },
+    {
+      "curveText" : ".spring(response: 0.35, dampingFraction: 0.8)",
+      "droppedFrames" : 0,
+      "frameCount" : 77,
+      "label" : "A",
+      "maxAbsProgressDiff" : 1.1102230246251565e-16,
+      "maxGapMs" : 6.2515002209693193,
+      "meanGapMs" : 6.2515000003929204,
+      "play" : 7,
+      "playRefreshIntervalMs" : 6.2514999881386757
+    },
+    {
+      "curveText" : ".spring(response: 0.30, dampingFraction: 0.8)",
+      "droppedFrames" : 0,
+      "frameCount" : 66,
+      "label" : "B",
+      "maxAbsProgressDiff" : 1.1102230246251565e-16,
+      "maxGapMs" : 6.2515002209693193,
+      "meanGapMs" : 6.2514999988847055,
+      "play" : 8,
+      "playRefreshIntervalMs" : 6.2514999881386757
+    },
+    {
+      "curveText" : "B: .spring(response: 0.30, dampingFraction: 0.8)",
+      "droppedFrames" : 0,
+      "frameCount" : 66,
+      "label" : "X",
+      "maxAbsProgressDiff" : 1.1102230246251565e-16,
+      "maxGapMs" : 6.2515002209693193,
+      "meanGapMs" : 6.2514999988847055,
+      "play" : 9,
+      "playRefreshIntervalMs" : 6.2514999881386757
+    }
+  ],
+  "refreshIntervalMs" : 6.2514999881386757,
+  "screenName" : "LG ULTRAWIDE",
+  "screenNominalHz" : 160,
+  "stallProbe" : {
+    "droppedFrames" : 1,
+    "frameCount" : 70,
+    "maxGapMs" : 47.06054157577455,
+    "stallMs" : 40
+  }
+}

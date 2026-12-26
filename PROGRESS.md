@@ -19,22 +19,18 @@ Read this first after any restart. Continue from "Next", do not start over.
 
 ## Status
 
-Phase 1, fourth research round (2026-12-26).
+Phase 1 is finished (2026-12-26). Phase 2, design, is in progress.
 
-- 72 ideas written in `IDEAS.md`. 15 researched, 13 exist already (`research/*.md`, D7 to D9 in `DECISIONS.md`).
-- Fine Print (idea 72) dropped. updiff and Teardown do the same thing.
-- Going forward: idea 71, the blind test for motion, working name Tell. Its core was not found in the first hunt (`research/abx-motion.md`).
-- Running now: a narrower second prior-art hunt (writes `research/abx-motion-2.md`) and the prototype in `proto/abx/`.
-- Checked: Apple's `Spring.value(target:initialVelocity:time:)` matches the textbook formula to 2e-16 (`proto/abx-probe/spring.swift`). The main display runs at 160 Hz fixed, the built-in one at 24 to 120 Hz (`proto/abx-probe/disp.swift`).
-- `DESIGN_BRIEF.md` drafted early for Tell. It is a draft until the idea is committed.
-- Mondrian (idea 24) is the second prototyped survivor, kept for the comparison only.
+- Chosen idea: **Tell**, a blind test for motion (idea 71). Evidence in `UNIQUENESS.md`, decision in D10 of `DECISIONS.md`.
+- Prototype `proto/abx/` verified by me: unit checks pass, the live window plays A, B, X and advances a trial, the reveal image renders.
+- `DESIGN_BRIEF.md` written.
+- Running now: three mockup directions (Plate, Instrument, Exam) built from `design/MOCKUP_SPEC.md` into `design/<direction>/out/sheet.png`.
 
 ## Next
 
-1. Read `research/abx-motion-2.md` when it lands. If the narrow product exists, go back to inventing.
-2. Verify the `proto/abx` prototype myself: `bin/abx --unit`, then `--selftest` and `--overlay` outside the sandbox, then drive the keys.
-3. Judge Tell against Mondrian, commit to one, write `UNIQUENESS.md`, commit to git.
-4. Phase 2: three rendered mockup directions, pick one, icon.
+1. Look at the three contact sheets, compare, pick one, record why in `DECISIONS.md`, add the comparison to `DESIGN_BRIEF.md`.
+2. Take the winner further: all states (first launch, empty, error, Limit test, history), light and dark, and the app icon.
+3. Phase 3: xcodegen project, core logic with tests first, then the reveal.
 
 ## Known issues
 

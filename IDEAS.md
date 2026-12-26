@@ -127,3 +127,8 @@ The first shortlist leaned on spectacle ("watch a network learn"), and that grou
 70. Ink golf. Make the Mac's vision models see a cat with the least ink. Dropped. Nibly and Not an Inkling are daily least-ink drawing games judged by a model. See `research/ink-golf.md`.
 71. Blind test for motion. Paste two animation specs, take an ABX test, get a statistical verdict on whether you can feel the difference, then see where the two motions diverge. Partial overlap. Blind tests exist for frame rate, latency and video files. None was found for easing, springs or duration from a pasted spec. See `research/abx-motion.md`.
 72. Fine Print. Every update says "Bug fixes and performance improvements". Keep a fingerprint of each installed app and, when it updates, write the release notes the developer did not (new permissions, new SDKs, new phrases, new login items). Dropped. updiff and Teardown already baseline installed apps and report what an update changed. See `research/fine-print.md`.
+
+## Outcome of the fourth research round
+
+- 72, Fine Print: dropped, exists (updiff, Teardown).
+- 71, blind test for motion: **chosen**. Working name Tell. See `UNIQUENESS.md` and D10.

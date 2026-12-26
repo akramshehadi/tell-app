@@ -60,3 +60,24 @@ Fine Print (what an app update really changed) exists as updiff and Teardown, bo
 The blind test for motion is the one idea whose core was not found. Blind tests exist for frame rate, input latency and recorded video files. No tool was found that blind-tests easing, spring parameters or duration from a typed spec. It also fits the audience in the brief more directly than any other idea: people who notice a badly timed animation. A second, narrower prior-art hunt is running (`research/abx-motion-2.md`) and a prototype is being built in `proto/abx/`.
 
 Mondrian stays as the second prototyped survivor for the comparison the brief asks for.
+
+## D10. Committed to Tell, the blind test for motion (2026-12-26)
+
+The second prior-art hunt (`research/abx-motion-2.md`, 44 new queries) found one close neighbour, Hapture, an Android spring playground with a guess-the-preset game. Nothing found takes your own specs, runs ABX against a hidden X, gives a statistical verdict, or measures a personal threshold for interface motion. I read that as partial overlap and commit. `UNIQUENESS.md` has the full comparison.
+
+What the prototype showed (`proto/abx/`, checked by me):
+
+- `bin/abx --unit` prints ALL PASS. 12 of 12 gives p = 1/4096, 9 of 12 gives 0.073.
+- I drove the live window. A, B and X play, and answering with 1 moves from trial 1 to trial 2 of 12.
+- The reveal image works as a signature moment. For response 0.35 against 0.30 it marks the largest gap, 75 pt at 100 ms, on an 800 pt travel.
+- A key pressed while a motion plays is ignored in the prototype. The real app must make plays interruptible.
+- The display link ran at 160 Hz on this display and ignored a 60 to 120 Hz request. The app must report the rate it gets and not assume one.
+- A strobe exposure per frame is too dense at 160 Hz. The plate must sample at fixed time steps.
+- Frame timestamps are targets, not proof of presentation. The app may say a frame was late. It may not say every frame was shown.
+
+Scope decisions:
+
+- Two tests. **Tell** is ABX on two specs. **Limit** is an adaptive staircase that finds the smallest difference a person can feel.
+- Verdicts have three levels. p at or below 0.05 reads "You can tell." A score near chance reads "You were guessing." Anything between reads "Too close to call." and offers a longer test that starts fresh. Trials are never pooled after the fact, because that inflates false positives.
+- The drag-and-release mode is left out. Hapture has it, and it cannot be tested without a person at the trackpad.
+- A preference exam is left out. It is a different product.

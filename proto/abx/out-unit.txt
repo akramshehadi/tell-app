@@ -1,0 +1,49 @@
+PASS parse .spring(response: 0.35, dampingFraction: 0.8)  [spring(response: 0.35, dampingFraction: 0.8)]
+PASS parse spring(0.35, 0.8)  [spring(response: 0.35, dampingFraction: 0.8)]
+PASS parse cubic-bezier(0.25, 0.1, 0.25, 1) 300ms  [cubic-bezier(0.25, 0.1, 0.25, 1.0) 0.3s]
+PASS parse cubic-bezier(.4,0,.2,1) 0.3s  [cubic-bezier(0.4, 0.0, 0.2, 1.0) 0.3s]
+PASS parse linear 250ms  [linear 0.25s]
+PASS parse ease 300ms  [cubic-bezier(0.25, 0.1, 0.25, 1.0) 0.3s]
+PASS parse ease-in-out 0.3s  [cubic-bezier(0.42, 0.0, 0.58, 1.0) 0.3s]
+PASS parse .easeInOut(duration: 0.3)  [cubic-bezier(0.42, 0.0, 0.58, 1.0) 0.3s]
+PASS parse rejects garbage
+PASS parse rejects spring(0, 0.8)
+PASS parse rejects bezier x out of range
+PASS spring(0.35, 0.8) progress(0) == 0
+PASS spring(0.35, 0.8) tends to 1
+PASS spring(0.35, 0.8) overshoot peak  [peak 1.0151646198645465 expected 1.0151646198645465]
+PASS spring(0.35, 0.8) scan max <= analytic peak  [scan 1.015164349221765]
+PASS spring(0.3, 0.8) progress(0) == 0
+PASS spring(0.3, 0.8) tends to 1
+PASS spring(0.3, 0.8) overshoot peak  [peak 1.0151646198645465 expected 1.0151646198645465]
+PASS spring(0.3, 0.8) scan max <= analytic peak  [scan 1.0151646198645465]
+PASS spring(0.5, 0.3) progress(0) == 0
+PASS spring(0.5, 0.3) tends to 1
+PASS spring(0.5, 0.3) overshoot peak  [peak 1.3723261049265865 expected 1.3723261049265865]
+PASS spring(0.5, 0.3) scan max <= analytic peak  [scan 1.37232595583165]
+PASS spring(0.4, 0.95) progress(0) == 0
+PASS spring(0.4, 0.95) tends to 1
+PASS spring(0.4, 0.95) overshoot peak  [peak 1.0000706274837543 expected 1.0000706274837543]
+PASS spring(0.4, 0.95) scan max <= analytic peak  [scan 1.0000706254239684]
+PASS spring critical matches limit of underdamped
+PASS spring overdamped monotone, no overshoot, tends to 1
+PASS settleTime spring(response: 0.35, dampingFraction: 0.8)  [settle 0.47300000000000003s]
+PASS settleTime spring(response: 0.3, dampingFraction: 0.8)  [settle 0.405s]
+PASS bezier 0,0,1,1 == t/duration  [max err 4.048150703539477e-13]
+PASS ease at half time ~ 0.8024  [0.802403387584857]
+PASS bezier endpoints
+PASS linear curve
+PASS binomial 12 of 12 == 1/4096
+PASS binomial 9 of 12 ~ 0.0730  [0.072998046875]
+PASS binomial 6 of 12 ~ 0.6128  [0.61279296875]
+PASS session verdict 11 of 12
+PASS session verdict text  [11 of 12, p = 0.003. You can tell.]
+PASS voided trial excluded from verdict
+PASS verdict text guessing
+PASS fresh session balanced, 12 trials
+PASS frame log: clean run has no drops
+PASS frame log: one skipped frame flagged once
+PASS frame log: 1.4x gap is not a drop
+PASS gap analysis identical curves -> 0
+PASS gap analysis 0.35 vs 0.30 > 0  [75.43 pt at 100 ms]
+ALL PASS
