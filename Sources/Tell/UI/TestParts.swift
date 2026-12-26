@@ -1,0 +1,162 @@
+import SwiftUI
+import TellCore
+
+/// The band the stimulus plays in: a tint, registration marks at the two ends of the travel and a ruler
+/// under it in true points. The moving object itself is drawn by the stage view laid over it.
+struct StageBand: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.page) private var page
+
+    let model: AppModel
+    let layout: TestLayout
+
+    var body: some View {
+        let grid = page.grid
+        let size = CGSize(width: grid.content, height: layout.stageHeight)
+        let geometry = StageGeometry.layout(stimulus: model.draft.stimulus, size: size, objectSize: Theme.objectSize)
+        let y = layout.stageY, h = layout.stageHeight, cy = y + h / 2
+        let x0 = grid.margin + geometry.center.x
+        let travel = geometry.travel
+        let slide = model.draft.stimulus == .slide
+        Surface {
+            canvas { context, _ in
+                context.fill(Path(CGRect(x: grid.margin, y: y, width: grid.content, height: h)), with: .color(theme.band))
+                context.stroke(
+                    Path(CGRect(x: grid.margin + 0.5, y: y + 0.5, width: grid.content - 1, height: h - 1)), with: .color(theme.hair),
+                    lineWidth: 1)
+                guard slide else { return }
+                for x in [x0, x0 + travel] {
+                    context.stroke(seg(x, y - 8, x, y + h), with: .color(theme.mute), lineWidth: 1)
+                    context.stroke(seg(x - 12, cy, x + 12, cy), with: .color(theme.mute), lineWidth: 1)
+                    context.stroke(Path(ellipseIn: CGRect(x: x - 8, y: cy - 8, width: 16, height: 16)), with: .color(theme.mute), lineWidth: 1)
+                }
+                for tick in 0...Int(travel / 10) {
+                    let x = x0 + CGFloat(tick) * 10
+                    let major = tick % 10 == 0
+                    context.stroke(seg(x, y + h, x, y + h + (major ? 12 : 5)), with: .color(major ? theme.ink : theme.mute), lineWidth: 1)
+                }
+            }
+            StageRepresentable(controller: model.stage)
+                .frame(width: grid.content, height: h)
+                .offset(x: grid.margin, y: y)
+            label("Stage  \u{00B7}  \(model.draft.stimulus.rawValue)", theme, x: grid.margin + 14, base: y + 22, size: 9.5)
+                .accessibilityHidden(true)
+            if let rate = model.stage.refreshRate {
+                cap(
+                    "\(Int(rate.rounded())) Hz", mono(10.5, .medium), size: 10.5, color: theme.mute, x: grid.right - 14 - 80, base: y + 22,
+                    width: 80, trailing: true
+                ).accessibilityHidden(true)
+            }
+            if slide { rulerLabels(x0: x0, travel: travel, base: y + h + 29, grid: grid) }
+        }
+    }
+
+    private func rulerLabels(x0: CGFloat, travel: CGFloat, base: CGFloat, grid: Grid) -> some View {
+        let count = Int(travel / 100)
+        return Surface {
+            label("Travel, pt", theme, x: grid.margin, base: base, size: 9.5)
+            ForEach(0...count, id: \.self) { index in
+                let last = index == count && Int(travel) % 100 == 0
+                cap(
+                    last ? "\(Int(travel)) pt" : "\(index * 100)", mono(9.5), size: 9.5, color: theme.mute,
+                    x: x0 + CGFloat(index) * 100 - 30, base: base, width: 60, centered: true)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A play control: the big letter is the key. Playing is drawn inverted, so nothing moves.
+struct LetterCell: View {
+    @Environment(\.theme) private var theme
+
+    let letter: String
+    let keyName: String
+    let keyWidth: CGFloat
+    let x: CGFloat, w: CGFloat
+    let layout: TestLayout
+    let playing: Bool
+    let played: Bool
+    let enabled: Bool
+    let focus: FocusID
+    let action: () -> Void
+
+    var body: some View {
+        let isX = letter == "X"
+        let fill: Color = isX ? theme.accent : theme.ink
+        let glyph: Color = playing ? (isX ? theme.onAccent : theme.onInk) : (isX ? theme.accent : theme.ink)
+        let h = layout.lettersHeight
+        Surface {
+            PlacedButton(
+                id: "play-\(letter.lowercased())", x: x, y: layout.lettersTop, w: w, h: h, enabled: enabled, label: "Play \(letter)",
+                hint: "Plays motion \(isX ? "X, the unknown one" : letter) on the stage.",
+                value: played ? "Played" : "Not played yet", focus: focus, action: action
+            ) {
+                if playing {
+                    rect(0, 0, w, h, fill)
+                } else {
+                    rect(0, 0, w, 1, theme.ink)
+                    rect(0, h - 1, w, 1, theme.hair)
+                }
+                // No tracking: on one glyph it only narrows the text box, and a render clips the glyph's foot to it.
+                cap(
+                    letter, HN.f("Bold", layout.letterSize), size: layout.letterSize, color: glyph, x: 16,
+                    base: (h + layout.letterSize * 0.714) / 2, tracking: 0,
+                    lsb: bearing(letter, "HelveticaNeue-Bold", layout.letterSize))
+                if played && !playing { rect(w - 20, 12, 8, 8, fill) }
+            }
+            label("Play \(letter)", theme, x: x, base: layout.labelBase, size: 10.5, color: theme.ink, bold: true)
+                .accessibilityHidden(true)
+            keycap(keyName, theme, x: x + w - keyWidth, y: layout.keycapY, w: keyWidth).accessibilityHidden(true)
+        }
+    }
+}
+
+/// One answer: an outlined button with its text and arrow. Disabled is the same shape at 30% ink.
+struct AnswerControl: View {
+    @Environment(\.theme) private var theme
+
+    let id: String
+    let text: String
+    let arrow: String
+    let x: CGFloat, y: CGFloat, w: CGFloat
+    let enabled: Bool
+    let hint: String
+    var emphasis = false
+    let focus: FocusID
+    let action: () -> Void
+
+    var body: some View {
+        let color = enabled ? theme.ink : theme.ink.opacity(0.3)
+        PlacedButton(id: id, x: x, y: y, w: w, h: 64, enabled: enabled, label: text, hint: hint, focus: focus, action: action) {
+            frameRect(0, 0, w, 64, color, 2)
+            cap(withX(text, theme, color).font(HN.f("Bold", 28)).tracking(-0.5), size: 28, x: 22, base: 44)
+            cap(arrow, HN.f("Medium", 26), size: 26, color: color, x: 0, base: 44, width: w - 22, trailing: true)
+        }
+    }
+}
+
+/// Progress as strokes: answered are heavy, the current one is vermilion, the rest hairline. Never right or wrong.
+struct ProgressStrokes: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.page) private var page
+
+    let count: Int
+    let done: Int
+    let y: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        let grid = page.grid
+        Surface {
+            ForEach(0..<count, id: \.self) { index in
+                let finished = index < done, current = index == done
+                rect(
+                    grid.x(index + 1), y, finished || current ? 4 : 1, height,
+                    finished ? theme.ink : (current ? theme.accent : theme.faint))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(done) of \(count) answered")
+    }
+}

@@ -38,6 +38,9 @@ final class StageController {
 
     func cancel() { view?.cancelPlay() }
 
+    /// Rests the object part-way along its travel, for snapshots of a play in flight.
+    func rest(at progress: Double) { view?.rest(at: progress) }
+
     fileprivate func register(_ view: StageNSView) {
         self.view = view
         view.configurationChanged()
@@ -55,10 +58,36 @@ final class StageController {
     fileprivate func publish(frameLog: FrameLog?) { lastFrameLog = frameLog }
 }
 
+/// Where the stimulus object sits and how far it travels inside a stage of a given size. The stage view
+/// draws with it and the Bench uses it to size the pixel-resolution warning without a stage on screen.
+enum StageGeometry {
+    static let slideMargin = 152.0
+    static let maxSlideTravel = 800.0
+
+    struct Layout { var objectSize: CGSize; var center: CGPoint; var travel: CGFloat }
+
+    static func layout(stimulus: StimulusKind, size: CGSize, objectSize: CGFloat) -> Layout {
+        switch stimulus {
+        case .slide:
+            let travel = max(0, min(size.width - 2 * slideMargin, maxSlideTravel))
+            return Layout(
+                objectSize: CGSize(width: objectSize, height: objectSize),
+                center: CGPoint(x: (size.width - travel) / 2, y: size.height / 2), travel: travel)
+        case .sheet:
+            let sheet = CGSize(width: size.width * 0.62, height: size.height * 0.78)
+            return Layout(objectSize: sheet, center: CGPoint(x: size.width / 2, y: sheet.height / 2), travel: sheet.height)
+        case .scale:
+            let panel = CGSize(width: size.width * 0.42, height: size.height * 0.56)
+            return Layout(
+                objectSize: panel, center: CGPoint(x: size.width / 2, y: size.height / 2),
+                travel: 0.2 * max(panel.width, panel.height))
+        }
+    }
+}
+
 final class StageNSView: NSView {
     private static let holdAfterSettling = 0.25
     private static let fade = 0.12
-    private static let maxSlideTravel = 640.0
 
     private struct Play {
         let spec: MotionSpec
@@ -66,6 +95,32 @@ final class StageNSView: NSView {
         let motionEnd: Double
         var start: Double?
         var log = FrameLog(expectedInterval: .greatestFiniteMagnitude)
+        var warmUp = WarmUp()
+    }
+
+    /// The first 100 to 300 ms after the stage joins a window, SwiftUI is still laying the new screen out on the
+    /// main thread and a display that was idle is ramping up, so frames arrive late (measured: gaps of 15 to 70 ms
+    /// that voided the first play). The object waits at rest, unlogged, until the stage has settled and the link
+    /// delivers steady frames, so the late-frame rule only ever judges motion.
+    private struct WarmUp {
+        static let steadyFrames = 4
+        static let giveUp = 0.5
+        static let settleAfterAttach = 0.5
+        var first: Double?
+        var previous: Double?
+        var steady = 0
+
+        mutating func isWarm(timestamp: Double, interval: Double, settled: Bool) -> Bool {
+            guard settled else { return false }
+            guard let previous, let first else {
+                first = timestamp
+                previous = timestamp
+                return false
+            }
+            steady = timestamp - previous <= 1.25 * interval ? steady + 1 : 0
+            self.previous = timestamp
+            return steady >= Self.steadyFrames || timestamp - first > Self.giveUp
+        }
     }
 
     fileprivate weak var controller: StageController?
@@ -76,6 +131,7 @@ final class StageNSView: NSView {
     private var travel = 0.0
     private var measuredRate: Double?
     private var snapToken = 0
+    private var settledAt = 0.0
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -110,6 +166,7 @@ final class StageNSView: NSView {
         NotificationCenter.default.addObserver(
             self, selector: #selector(windowDidChangeScreen), name: NSWindow.didChangeScreenNotification, object: window)
         measuredRate = nil
+        settledAt = CACurrentMediaTime() + WarmUp.settleAfterAttach
         publishRate()
         viewDidChangeBackingProperties()
     }
@@ -152,22 +209,10 @@ final class StageNSView: NSView {
     /// Re-reads stimulus and appearance from the controller and lays the object out at its current progress.
     fileprivate func configurationChanged() {
         guard let controller else { return }
-        let size = bounds.size
-        var objectSize = CGSize(width: controller.objectSize, height: controller.objectSize)
-        var center = CGPoint(x: size.width / 2, y: size.height / 2)
-        switch controller.stimulus {
-        case .slide:
-            let margin = controller.objectSize / 2 + 24
-            travel = max(0, min(size.width - 2 * margin, Self.maxSlideTravel))
-            center.x = (size.width - travel) / 2
-        case .sheet:
-            objectSize = CGSize(width: size.width * 0.62, height: size.height * 0.78)
-            center = CGPoint(x: size.width / 2, y: objectSize.height / 2)
-            travel = objectSize.height
-        case .scale:
-            objectSize = CGSize(width: size.width * 0.42, height: size.height * 0.56)
-            travel = 0.2 * max(objectSize.width, objectSize.height)
-        }
+        let geometry = StageGeometry.layout(stimulus: controller.stimulus, size: bounds.size, objectSize: controller.objectSize)
+        let objectSize = geometry.objectSize
+        let center = geometry.center
+        travel = geometry.travel
         let color = controller.objectColor
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -181,6 +226,8 @@ final class StageNSView: NSView {
         CATransaction.commit()
         controller.publish(travelPoints: Double(travel))
     }
+
+    fileprivate func rest(at p: Double) { withoutActions { apply(progress: p) } }
 
     private func apply(progress p: Double) {
         progress = p
@@ -226,8 +273,12 @@ final class StageNSView: NSView {
         guard var play = active else { return link.invalidate() }
         let now = link.targetTimestamp
         if play.start == nil {
-            play.start = now
             let interval = now - link.timestamp
+            if interval.isFinite, interval > 0, !play.warmUp.isWarm(timestamp: now, interval: interval, settled: now >= settledAt) {
+                active = play
+                return
+            }
+            play.start = now
             if interval.isFinite, interval > 0 {
                 play.log = FrameLog(expectedInterval: interval)
                 measuredRate = (10 / interval).rounded() / 10

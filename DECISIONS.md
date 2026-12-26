@@ -113,3 +113,17 @@ Ten candidates were rendered over three rounds (`design/icon/out/sheet.png`, `sh
 - `stop-run-2` keeps `stop` exactly and adds two faint earlier exposures of the square under the T's left arm. The full stop becomes the stimulus that has just come to rest. At 32 px the ghosts fade to almost nothing and the icon is `stop`.
 
 Chosen: `stop-run-2`. The staged icon set is in `design/icon/appiconset/`. It still has to be judged in the real Dock.
+
+## D13. Layer 2 screens: where the build differs from the mockups (2026-12-26)
+
+- The Bench header carries Examples and Logbook. The mockup had a context echo there, which says nothing on a screen that has no test yet.
+- Settings live in a standard Settings scene and not in the main window. That is where a Mac user looks.
+- A play that dropped a frame is discarded and the user is told, with a setting to turn this off. A blind test must not count a stimulus the display did not show properly. The rule stays strict (a gap over 1.5 frames) until round 1 measures how often it fires.
+- The icon was judged in the real Dock next to the user's other apps and holds up. `stop-run-2` stays.
+
+## D14. Relaunch and the empty Bench (2026-12-26)
+
+- The app restores the last pair of specs on relaunch. Someone tuning one animation comes back to the same pair, and an empty Bench makes them start from nothing.
+- If there is nothing to restore, the fields are empty and calm. An empty field shows a one-line prompt, never an error. Errors are for text that was typed and cannot be read.
+- The reveal plate gets a travel axis in points and a caption that says how far apart in time the exposures are. A time axis under a picture of positions was misleading.
+

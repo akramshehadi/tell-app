@@ -1,0 +1,122 @@
+import SwiftUI
+import TellCore
+
+/// One plot across the full width: A solid, B dashed, a vermilion bracket where they are furthest apart.
+struct BenchPlot: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.page) private var page
+
+    static let tMax = 0.68
+    static let pMax = 1.14
+
+    let a: MotionSpec
+    let b: MotionSpec?
+    let gap: Gap?
+    let layout: BenchLayout
+    let mode: TestMode
+
+    private var showsB: Bool { mode == .tell && b != nil }
+    private var waiting: Bool { mode == .tell && b == nil }
+
+    var body: some View {
+        let grid = page.grid
+        let yT = layout.plotTop, yB = layout.plotBottom
+        let x0 = grid.margin, x1 = grid.right
+        let X: (Double) -> CGFloat = { t in x0 + CGFloat(t / Self.tMax) * (x1 - x0) }
+        let Y: (Double) -> CGFloat = { p in yB - CGFloat(p / Self.pMax) * (yB - yT) }
+        Surface {
+            rect(grid.margin, layout.ruleTop, grid.content, 1, theme.ink)
+            label(mode == .tell ? "Both motions" : "This motion", theme, x: grid.x(1), base: layout.ruleTop + 22, size: 10, color: theme.ink, bold: true)
+            label("Progress against time", theme, x: grid.x(3), base: layout.ruleTop + 22, size: 10)
+            legend(grid)
+            canvas { context, _ in
+                for ms in stride(from: 0, through: 600, by: 100) {
+                    let x = X(Double(ms) / 1000)
+                    context.stroke(seg(x, yT, x, yB), with: .color(theme.hair), lineWidth: 1)
+                    context.stroke(seg(x, yB, x, yB + 5), with: .color(theme.ink), lineWidth: 1)
+                }
+                context.stroke(
+                    seg(x0, Y(1), x1, Y(1)), with: .color(theme.faint), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                context.stroke(seg(x0, yB, x1, yB), with: .color(theme.ink), lineWidth: 1)
+                func curve(_ spec: MotionSpec) -> Path {
+                    var path = Path()
+                    let steps = 220
+                    for step in 0...steps {
+                        let t = Self.tMax * Double(step) / Double(steps)
+                        let point = CGPoint(x: X(t), y: Y(spec.progress(at: t)))
+                        if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                    }
+                    return path
+                }
+                if showsB, let b {
+                    context.stroke(
+                        curve(b), with: .color(theme.ink), style: StrokeStyle(lineWidth: 2, lineJoin: .round, dash: [7, 5]))
+                }
+                context.stroke(curve(a), with: .color(theme.ink), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+                if showsB, let b, let gap, gap.time <= Self.tMax {
+                    let gx = X(gap.time)
+                    let ya = Y(a.progress(at: gap.time)), yb = Y(b.progress(at: gap.time))
+                    context.stroke(
+                        seg(gx, min(ya, yb) + 1, gx, yB), with: .color(theme.accent), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    var bracket = seg(gx, ya, gx, yb)
+                    bracket.addPath(seg(gx - 6, ya, gx + 6, ya))
+                    bracket.addPath(seg(gx - 6, yb, gx + 6, yb))
+                    context.stroke(bracket, with: .color(theme.accent), lineWidth: 2)
+                }
+            }
+            ticks(X: X, Y: Y)
+            if showsB, let gap, b != nil, gap.time <= Self.tMax {
+                cap(
+                    String(format: "%.1f%% of the travel at %d ms", gap.maxDifference * 100, Int((gap.time * 1000).rounded())),
+                    HN.n("Bold", 13), size: 13, color: theme.accent, x: X(gap.time) + 14, base: yB - 34)
+                .accessibilityHidden(true)
+            }
+            if waiting {
+                cap("B is drawn once it parses.", mono(11), size: 11, color: theme.faint, x: grid.x(8), base: yT + 40)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(description)
+    }
+
+    private func legend(_ grid: Grid) -> some View {
+        let y = layout.ruleTop + 18
+        return Surface {
+            canvas { context, _ in
+                context.stroke(seg(grid.right - 149, y, grid.right - 113, y), with: .color(theme.ink), lineWidth: 2)
+                context.stroke(
+                    seg(grid.right - 53, y, grid.right - 17, y), with: .color(showsB ? theme.ink : theme.faint),
+                    style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+            }
+            label("A", theme, x: grid.right - 105, base: layout.ruleTop + 22, size: 10, color: theme.ink, bold: true)
+            label("B", theme, x: grid.right - 9, base: layout.ruleTop + 22, size: 10, color: showsB ? theme.ink : theme.faint, bold: true)
+        }
+    }
+
+    private func ticks(X: @escaping (Double) -> CGFloat, Y: @escaping (Double) -> CGFloat) -> some View {
+        let base = layout.plotBottom + 20
+        let right = page.grid.right
+        return Surface {
+            ForEach(0..<7, id: \.self) { index in
+                let ms = index * 100
+                let x = X(Double(ms) / 1000)
+                let text = ms == 600 ? "600 ms" : "\(ms)"
+                if index == 0 {
+                    cap(text, mono(9.5), size: 9.5, color: theme.mute, x: x, base: base)
+                } else {
+                    cap(text, mono(9.5), size: 9.5, color: theme.mute, x: x - 30, base: base, width: 60, centered: true)
+                }
+            }
+            cap("1.0", mono(9.5), size: 9.5, color: theme.mute, x: right - 40, base: Y(1) - 6, width: 40, trailing: true)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var description: String {
+        guard showsB, let gap else { return "Progress of the first motion against time." }
+        return String(
+            format: "Progress of both motions against time. Furthest apart at %d milliseconds, %.1f percent of the travel.",
+            Int((gap.time * 1000).rounded()), gap.maxDifference * 100)
+    }
+}

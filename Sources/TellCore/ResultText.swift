@@ -22,6 +22,17 @@ public enum ResultText {
         """
     }
 
+    /// The p-value as a frequency a non-statistician can picture. Denominators are fixed so the
+    /// number a person reads is always a whole count out of a round total.
+    public static func plainChance(_ p: Double) -> String {
+        let prefix = "Pure guessing does this well"
+        if p < 0.00005 { return "\(prefix) fewer than 1 time in 10,000." }
+        let (denominator, label): (Double, String) =
+            p >= 0.01 ? (100, "100") : p >= 0.001 ? (1000, "1,000") : (10000, "10,000")
+        let count = max(1, Int((p * denominator).rounded()))
+        return "\(prefix) \(count) \(count == 1 ? "time" : "times") in \(label)."
+    }
+
     public static func limit(
         _ result: LimitResult, reference: MotionSpec, referenceText: String? = nil, refreshRate: Double
     ) -> String {

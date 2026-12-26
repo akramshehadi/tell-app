@@ -91,4 +91,22 @@ final class ResultTextTests: XCTestCase {
         XCTAssertTrue(text.contains("9.4%"))
         XCTAssertTrue(text.contains("p = 0.003"))
     }
+
+    func testPlainChancePicksTheDenominator() {
+        XCTAssertEqual(ResultText.plainChance(0.613), "Pure guessing does this well 61 times in 100.")
+        XCTAssertEqual(ResultText.plainChance(0.073), "Pure guessing does this well 7 times in 100.")
+        XCTAssertEqual(ResultText.plainChance(0.003), "Pure guessing does this well 3 times in 1,000.")
+        XCTAssertEqual(ResultText.plainChance(0.0002), "Pure guessing does this well 2 times in 10,000.")
+    }
+
+    func testPlainChanceEdges() {
+        XCTAssertEqual(ResultText.plainChance(0.01), "Pure guessing does this well 1 time in 100.")
+        XCTAssertEqual(ResultText.plainChance(0.001), "Pure guessing does this well 1 time in 1,000.")
+        XCTAssertEqual(ResultText.plainChance(0.00005), "Pure guessing does this well 1 time in 10,000.")
+        XCTAssertEqual(ResultText.plainChance(0.00004), "Pure guessing does this well fewer than 1 time in 10,000.")
+        XCTAssertEqual(ResultText.plainChance(1), "Pure guessing does this well 100 times in 100.")
+        // The 12 of 12 case from the Reveal mockup: 0.5^12 is about 0.00024.
+        XCTAssertEqual(ResultText.plainChance(Stats.binomialTail(correct: 12, of: 12)),
+                       "Pure guessing does this well 2 times in 10,000.")
+    }
 }

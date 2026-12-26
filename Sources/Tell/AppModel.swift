@@ -7,6 +7,13 @@ enum Screen: Equatable {
     case tellResult(LogEntry), limitResult(LogEntry)
     case logbook
 
+    var isResult: Bool {
+        switch self {
+        case .tellResult, .limitResult: return true
+        default: return false
+        }
+    }
+
     var isTest: Bool {
         switch self {
         case .tell, .limit: return true
@@ -40,6 +47,12 @@ final class AppModel {
     private(set) var revealToken = 0
     /// Bumped when the person asks to skip the reveal.
     private(set) var revealSkipRequested = 0
+    /// Set by the reveal while it is animating, so keys skip it then and are left alone otherwise.
+    @ObservationIgnored var revealRunning = false
+    /// The inline "End this test?" question is showing in place of the answer row.
+    private(set) var confirmingEnd = false
+    /// Counts answers refused for want of a play, so the line saying why can flash.
+    private(set) var refusedAnswers = 0
     var selectedEntryID: UUID?
     /// True when settings did not exist yet, so the Bench shows its one-sentence explanation.
     let isFirstLaunch: Bool
@@ -167,6 +180,7 @@ final class AppModel {
     }
 
     private func resetRound() {
+        confirmingEnd = false
         played = []
         answerClockStart = nil
         playing = nil
@@ -245,7 +259,10 @@ final class AppModel {
 
     /// `first` means A, or the left choice: "X is A" in Tell, "the first was quicker" or "the first was bouncier" in Limit.
     func answer(first: Bool) {
-        guard canAnswer else { return }
+        guard canAnswer else {
+            if screen.isTest, answerBlockedReason != nil { refusedAnswers += 1 }
+            return
+        }
         stage.cancel()
         let seconds = answerClockStart.map { ProcessInfo.processInfo.systemUptime - $0 } ?? 0
         if var session = tell {
@@ -280,6 +297,14 @@ final class AppModel {
     }
 
     var canEndTest: Bool { screen.isTest }
+
+    /// Asks "End this test?" inline. The play on stage is left to finish.
+    func askToEnd() {
+        guard canEndTest else { return }
+        confirmingEnd = true
+    }
+
+    func keepGoing() { confirmingEnd = false }
 
     /// The view asks for confirmation before calling this. Nothing is kept.
     func endTest() {
@@ -319,7 +344,6 @@ final class AppModel {
         selectedEntryID = entry.id
         screen = result
         revealToken += 1
-        sound.verdict()
     }
 
     private func persistLogbook() {
@@ -466,12 +490,6 @@ final class AppModel {
     /// The stage follows the Bench's stimulus choice so its travel is known before a test begins.
     func syncStage() { stage.stimulus = draft.stimulus }
 
-    /// True when the two specs on the Bench never differ by one device pixel on this stage.
-    var belowDisplayResolution: Bool {
-        guard draft.mode == .tell, let gap = draft.gap, stage.travelPoints > 0 else { return false }
-        return GapAnalysis.isBelowDisplayResolution(gap, travelPoints: stage.travelPoints, scale: stage.backingScale)
-    }
-
     // MARK: Keys
 
     private func installKeyMonitor() {
@@ -484,26 +502,64 @@ final class AppModel {
     /// True when the event was used. Text editing, sheets and menu shortcuts are left alone.
     private func handle(_ event: NSEvent) -> Bool {
         let window = NSApp.keyWindow
-        guard !(window?.firstResponder is NSTextView), window?.attachedSheet == nil, NSApp.modalWindow == nil,
-              event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
-        if screen.isTest {
-            switch (event.keyCode, event.charactersIgnoringModifiers?.lowercased()) {
-            case (123, _): if !event.isARepeat { answer(first: true) }
-            case (124, _): if !event.isARepeat { answer(first: false) }
-            case (_, "a"?): if !event.isARepeat { play(.a) }
-            case (_, "b"?): if !event.isARepeat { play(.b) }
-            case (_, " "?) where screen == .tell: if !event.isARepeat { play(.x) }
-            default: return false
-            }
-            return true
-        }
-        switch screen {
-        case .tellResult, .limitResult:
-            guard [49, 36, 76, 53].contains(event.keyCode) else { return false }
-            revealSkipRequested += 1
-            return true
+        guard window?.attachedSheet == nil, NSApp.modalWindow == nil else { return false }
+        let typing = window?.firstResponder is NSTextView
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if modifiers == .command, !typing { return handleCommand(event) }
+        guard !typing, modifiers.isEmpty else { return false }
+        if screen.isTest { return handleTestKey(event) }
+        guard revealRunning, screen.isResult else { return false }
+        revealSkipRequested += 1
+        return true
+    }
+
+    private func handleCommand(_ event: NSEvent) -> Bool {
+        switch event.keyCode {
+        case 47 where screen.isTest:
+            askToEnd()
+        case 6 where screen == .tell:
+            undoAnswer()
+        case 15 where currentEntry != nil && !screen.isTest:
+            replayReveal()
         default:
             return false
         }
+        return true
+    }
+
+    private func handleTestKey(_ event: NSEvent) -> Bool {
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        if confirmingEnd {
+            switch (event.keyCode, key) {
+            case (53, _), (36, _), (76, _): keepGoing()
+            case (_, "e"?): endTest()
+            default: break
+            }
+            return true
+        }
+        switch (event.keyCode, key) {
+        case (53, _): askToEnd()
+        case (123, _): if !event.isARepeat { answer(first: true) }
+        case (124, _): if !event.isARepeat { answer(first: false) }
+        case (_, "a"?): if !event.isARepeat { play(.a) }
+        case (_, "b"?): if !event.isARepeat { play(.b) }
+        case (_, " "?) where screen == .tell: if !event.isARepeat { play(.x) }
+        default: return false
+        }
+        return true
+    }
+
+    /// Snapshot rendering only: puts the model in a fixed state without playing anything.
+    func pose(
+        screen: Screen, tell: TellSession? = nil, limit: LimitSession? = nil, playing: Stimulus? = nil, played: Set<Stimulus> = [],
+        logbook: Logbook? = nil
+    ) {
+        if let logbook { self.logbook = logbook }
+        self.tell = tell
+        self.limit = limit
+        self.playing = playing
+        self.played = played
+        if case let .tellResult(entry) = screen { selectedEntryID = entry.id }
+        self.screen = screen
     }
 }

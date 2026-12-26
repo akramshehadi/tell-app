@@ -23,8 +23,8 @@ Read this first after any restart. Continue from "Next", do not start over.
 - Phase 3 (build) in progress.
   - TellCore done (142 tests pass, run by me).
   - Engine layer done and committed as c78a453: model, stage, sounds, icon installed. `-TellSelfTest` run by me on the 160 Hz display: 4 rounds finished, 12 counted plays, 0 late frames in counted plays, logbook written.
-  - Layer 2 screens (Theme, Kit, chrome, Bench, Tell test, Reveal) being built by an agent from `docs/SCREENS_SPEC.md`.
-  - Layer 3 spec written: `docs/SCREENS3_SPEC.md` (Limit, Logbook, Settings, Help, Save Card, menus, accessibility). Not started.
+  - Layer 2 screens done (Theme, Kit, chrome, Bench, Tell test, Reveal, plain Limit result, Logbook, Settings). Verified by me on 2026-12-26: build clean, 146 TellCore tests pass, `-TellSnapshot` writes 29 PNGs, `-TellSelfTest` finishes 4 rounds. In the real app I typed two springs, ran all 12 rounds, watched the reveal build, read the result (7 of 12, p = 0.387, "You were guessing."), copied the result text and saw the real icon in the Dock.
+  - Layer 3 (`docs/SCREENS3_SPEC.md`: Limit, Logbook, Settings, Help, Save Card, menus, accessibility) plus open issues 3, 4, 5, 7 in `ISSUES.md`: being built by an agent.
 
 ## How to build and test
 
@@ -34,8 +34,8 @@ Read this first after any restart. Continue from "Next", do not start over.
 
 ## Next
 
-1. When the layer 2 agent reports: build, test, run `-TellSnapshot` and `-TellSelfTest` myself, launch and drive the real app, look at the Dock icon, commit.
-2. Launch a fresh agent on `docs/SCREENS3_SPEC.md`. Verify the same way, commit.
+1. Done.
+2. When the layer 3 agent reports: build, test, snapshot, self-test, drive the real app (Limit test, Logbook, menus, Help, Save Card into `scratch/`), commit.
 3. Phase 4: `ISSUES.md`, at least 5 full test, fix and polish rounds.
 4. Deliver: clean-checkout build, README, NEEDS_HUMAN.md, final screenshots.
 
@@ -44,4 +44,6 @@ Read this first after any restart. Continue from "Next", do not start over.
 - Nobody is at the machine, so no human has judged whether the motions feel different. This goes in `NEEDS_HUMAN.md`.
 - No trackpad, haptics or ProMotion test is possible from here. The external display runs at a fixed 160 Hz.
 - The Limit result headline differs between `design/REFINE_SPEC.md` ("You can feel 9%.") and `docs/APP_SPEC.md`. Use the short headline with the long sentence under it.
-- The first two plays right after launch had late frames in the self-test (20 ms and 69 ms gaps) and were voided. Look for the cause; check it does not happen on the first play of a real test.
+- A play can still drop one frame now and then on the 160 Hz display (2 of 14 in one self-test). It is discarded and replayed. Measure the rate in Phase 4 round 1 (issue 1).
+- The Dock caches a generic icon for the `dd/` build path. Judge the icon from a copy at a fresh path.
+- Computer-use clicks are accessibility presses, and key presses are unverified. Real mouse and key handling still needs a check in Phase 4.

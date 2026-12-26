@@ -188,4 +188,24 @@ final class TellSessionTests: XCTestCase {
         XCTAssertEqual(decoded, s)
         XCTAssertEqual(xIsA(decoded), xIsA(s))
     }
+
+    func testResultKeepsEachRoundsOutcomeInOrder() throws {
+        var s = session()
+        let pattern = [true, false, true, true, false, false, true, true, true, false, true, true]
+        for correct in pattern { try playAndAnswer(&s, correctly: correct) }
+        XCTAssertEqual(s.result?.outcomes, pattern)
+        XCTAssertEqual(s.result?.correct, pattern.filter { $0 }.count)
+    }
+
+    func testResultWrittenBeforeOutcomesWereKeptStillDecodes() throws {
+        var s = session()
+        for _ in 0..<12 { try playAndAnswer(&s, correctly: true) }
+        let result = try XCTUnwrap(s.result)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(result)) as? [String: Any])
+        object["outcomes"] = nil
+        let old = try JSONDecoder().decode(TellResult.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertEqual(old.outcomes, [])
+        XCTAssertEqual(old.correct, 12)
+        XCTAssertEqual(try JSONDecoder().decode(TellResult.self, from: JSONEncoder().encode(result)), result)
+    }
 }

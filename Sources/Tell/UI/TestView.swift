@@ -1,0 +1,156 @@
+import SwiftUI
+import TellCore
+
+/// The test screen for Tell and for Limit: the stage, the play letters, the question and the answers.
+struct TestView: View {
+    let model: AppModel
+    @Environment(\.theme) private var theme
+    @Environment(\.page) private var page
+    @FocusState private var focus: String?
+    @State private var flash = false
+
+    var body: some View {
+        let grid = page.grid
+        let layout = TestLayout(height: page.height)
+        let limit = model.screen == .limit
+        Surface {
+            StageBand(model: model, layout: layout)
+            letters(grid, layout, limit: limit)
+            if model.confirmingEnd {
+                confirmation(grid, layout)
+            } else {
+                question(grid, layout, limit: limit)
+            }
+            if limit {
+                ProgressStrokes(count: 8, done: model.limit?.reversals ?? 0, y: layout.strokesY, height: layout.strokesHeight)
+            } else {
+                ProgressStrokes(
+                    count: model.tell?.rounds ?? model.draft.rounds, done: model.tell?.currentIndex ?? 0, y: layout.strokesY,
+                    height: layout.strokesHeight)
+            }
+            footer(grid, layout, limit: limit)
+            if let notice = model.notice {
+                cap(notice, mono(10.5), size: 10.5, color: theme.accent, x: grid.margin, base: layout.stageBottom + 54)
+            }
+        }
+        .onAppear { configureStage() }
+        .onChange(of: model.refusedAnswers) {
+            flash = true
+            withAnimation(.easeInOut(duration: 0.4)) { flash = false }
+        }
+    }
+
+    private func configureStage() {
+        model.stage.objectColor = Theme.stageObject
+        model.stage.objectCornerRadius = Theme.objectRadius
+        model.stage.objectSize = Theme.objectSize
+        model.stage.accessibilityLabel = "Motion stage"
+        model.syncStage()
+    }
+
+    // MARK: Letters
+
+    private func letters(_ grid: Grid, _ layout: TestLayout, limit: Bool) -> some View {
+        let stimuli: [(Stimulus, String, String, CGFloat)] = limit
+            ? [(.a, "A", "A", 24), (.b, "B", "B", 24)] : [(.a, "A", "A", 24), (.b, "B", "B", 24), (.x, "X", "SPACE", 62)]
+        let span = limit ? 6 : 4
+        return Surface {
+            ForEach(stimuli.indices, id: \.self) { index in
+                let item = stimuli[index]
+                LetterCell(
+                    letter: item.1, keyName: item.2, keyWidth: item.3, x: grid.x(1 + index * span), w: grid.w(span), layout: layout,
+                    playing: model.playing == item.0, played: model.played.contains(item.0), enabled: model.canPlay(item.0),
+                    focus: $focus, action: { model.play(item.0) })
+            }
+        }
+    }
+
+    // MARK: Question and answers
+
+    private func question(_ grid: Grid, _ layout: TestLayout, limit: Bool) -> some View {
+        let quicker = model.draft.limitDimension == .duration ? "quicker" : "bouncier"
+        let blocked = model.answerBlockedReason
+        let enabled = model.canAnswer
+        let title = limit ? "Which was \(quicker)?" : "Which was X?"
+        let size = headlineSize(title, grid, answersAt: limit ? 9 : 7)
+        return Surface {
+            cap(
+                (limit ? Text(title).foregroundColor(theme.ink) : withX(title, theme)).font(HN.f("Bold", size)).tracking(-2.4 * size / 64),
+                size: size, x: grid.x(1), base: layout.questionBase, lsb: bearing("W", "HelveticaNeue-Bold", size))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityLabel(title)
+            if limit {
+                answer("a", "A", "\u{2190}", grid.x(9), grid.w(2), layout, enabled, "Chooses A as the \(quicker) one.", blocked, "A was \(quicker)", "Left arrow")
+                answer("b", "B", "\u{2192}", grid.x(11), grid.w(2), layout, enabled, "Chooses B as the \(quicker) one.", blocked, "B was \(quicker)", "Right arrow")
+            } else {
+                answer("a", "X is A", "\u{2190}", grid.x(7), grid.w(3), layout, enabled, "Says X was A.", blocked, "Left arrow", "Left arrow")
+                answer("b", "X is B", "\u{2192}", grid.x(10), grid.w(3), layout, enabled, "Says X was B.", blocked, "Right arrow", "Right arrow")
+            }
+        }
+    }
+
+    /// The question is 64 pt where it fits beside the answers, and smaller where it would run under them.
+    private func headlineSize(_ title: String, _ grid: Grid, answersAt column: Int) -> CGFloat {
+        let avail = grid.x(column) - grid.x(1) - 24
+        let wide = hnWidth(title, "HelveticaNeue-Bold", 64, tracking: -2.4)
+        return wide > avail ? max(32, (64 * avail / wide).rounded(.down)) : 64
+    }
+
+    private func answer(
+        _ id: String, _ text: String, _ arrow: String, _ x: CGFloat, _ w: CGFloat, _ layout: TestLayout, _ enabled: Bool,
+        _ hint: String, _ blocked: String?, _ caption: String, _ arrowName: String
+    ) -> some View {
+        Surface {
+            AnswerControl(
+                id: "answer-\(id)", text: text, arrow: arrow, x: x, y: layout.answersY, w: w, enabled: enabled,
+                hint: blocked ?? hint, focus: $focus, action: { model.answer(first: id == "a") })
+            cap(
+                blocked ?? caption, mono(10.5), size: 10.5, color: theme.mute, x: x, base: layout.captionBase,
+                tracking: 0)
+            .opacity(blocked != nil && flash ? 0.25 : 1)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func confirmation(_ grid: Grid, _ layout: TestLayout) -> some View {
+        Surface {
+            let size = headlineSize("End this test?", grid, answersAt: 7)
+            cap("End this test?", HN.f("Bold", size), size: size, color: theme.ink, x: grid.x(1), base: layout.questionBase,
+                tracking: -2.4 * size / 64, lsb: bearing("E", "HelveticaNeue-Bold", size))
+                .accessibilityAddTraits(.isHeader)
+            cap(
+                "Answers so far are discarded.", mono(12), size: 12, color: theme.ink, x: grid.x(1), base: layout.captionBase)
+            AnswerControl(
+                id: "end", text: "End test", arrow: "E", x: grid.x(7), y: layout.answersY, w: grid.w(3), enabled: true,
+                hint: "Discards the answers so far and returns to the Bench.", focus: $focus, action: model.endTest)
+            AnswerControl(
+                id: "keep", text: "Keep going", arrow: "\u{238B}", x: grid.x(10), y: layout.answersY, w: grid.w(3), enabled: true,
+                hint: "Returns to the test.", focus: $focus, action: model.keepGoing)
+            cap("Press E", mono(10.5), size: 10.5, color: theme.mute, x: grid.x(7), base: layout.captionBase)
+            cap("Escape or Return", mono(10.5), size: 10.5, color: theme.mute, x: grid.x(10), base: layout.captionBase)
+        }
+        .onAppear { focus = "keep" }
+    }
+
+    // MARK: Footer
+
+    private func footer(_ grid: Grid, _ layout: TestLayout, limit: Bool) -> some View {
+        Surface {
+            if limit {
+                label("Round \(model.limit?.trials.count ?? 1)", theme, x: grid.x(1), base: layout.footerBase, size: 10.5, color: theme.ink, bold: true)
+                label(
+                    "Reversal \(model.limit?.reversals ?? 0) of 8", theme, x: grid.x(3), base: layout.footerBase, size: 10.5,
+                    color: theme.ink, bold: true)
+            } else {
+                label(
+                    "Round \(min((model.tell?.currentIndex ?? 0) + 1, model.tell?.rounds ?? model.draft.rounds)) of \(model.tell?.rounds ?? model.draft.rounds)",
+                    theme, x: grid.x(1), base: layout.footerBase, size: 10.5, color: theme.ink, bold: true)
+            }
+            cap(
+                limit ? "Nothing is marked right or wrong." : "Nothing is marked right or wrong until the end.", mono(10.5),
+                size: 10.5, color: theme.mute, x: grid.x(7), base: layout.footerBase, width: grid.w(6), trailing: true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(limit ? "Round \(model.limit?.trials.count ?? 1). Nothing is marked right or wrong." : "Round \(min((model.tell?.currentIndex ?? 0) + 1, model.tell?.rounds ?? model.draft.rounds)) of \(model.tell?.rounds ?? model.draft.rounds). Nothing is marked right or wrong until the end.")
+    }
+}

@@ -29,14 +29,35 @@ public struct TellResult: Equatable, Codable, Sendable {
     public let verdict: Verdict
     public let gap: Gap
     public let medianAnswerSeconds: Double
+    /// One entry per round, in order: true when X was identified. Empty in logbooks written before it was kept.
+    public let outcomes: [Bool]
 
-    public init(correct: Int, rounds: Int, pValue: Double, verdict: Verdict, gap: Gap, medianAnswerSeconds: Double) {
+    public init(
+        correct: Int, rounds: Int, pValue: Double, verdict: Verdict, gap: Gap, medianAnswerSeconds: Double,
+        outcomes: [Bool] = []
+    ) {
         self.correct = correct
         self.rounds = rounds
         self.pValue = pValue
         self.verdict = verdict
         self.gap = gap
         self.medianAnswerSeconds = medianAnswerSeconds
+        self.outcomes = outcomes
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case correct, rounds, pValue, verdict, gap, medianAnswerSeconds, outcomes
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        correct = try container.decode(Int.self, forKey: .correct)
+        rounds = try container.decode(Int.self, forKey: .rounds)
+        pValue = try container.decode(Double.self, forKey: .pValue)
+        verdict = try container.decode(Verdict.self, forKey: .verdict)
+        gap = try container.decode(Gap.self, forKey: .gap)
+        medianAnswerSeconds = try container.decode(Double.self, forKey: .medianAnswerSeconds)
+        outcomes = try container.decodeIfPresent([Bool].self, forKey: .outcomes) ?? []
     }
 }
 
@@ -102,7 +123,8 @@ public struct TellSession: Equatable, Codable, Sendable {
         return TellResult(
             correct: correct, rounds: rounds, pValue: p, verdict: Verdict(pValue: p),
             gap: GapAnalysis.gap(a, b),
-            medianAnswerSeconds: median(trials.compactMap(\.answerSeconds)))
+            medianAnswerSeconds: median(trials.compactMap(\.answerSeconds)),
+            outcomes: trials.map { $0.isCorrect == true })
     }
 
     private func median(_ values: [Double]) -> Double {
