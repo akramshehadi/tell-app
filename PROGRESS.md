@@ -19,21 +19,29 @@ Read this first after any restart. Continue from "Next", do not start over.
 
 ## Status
 
-Phase 1 is finished (2026-12-26). Phase 2, design, is in progress.
+Read this first after any restart. Then read `DECISIONS.md` (D10, D11) and the specs in `docs/`.
 
-- Chosen idea: **Tell**, a blind test for motion (idea 71). Evidence in `UNIQUENESS.md`, decision in D10 of `DECISIONS.md`.
-- Prototype `proto/abx/` verified by me: unit checks pass, the live window plays A, B, X and advances a trial, the reveal image renders.
-- `DESIGN_BRIEF.md` written.
-- Running now: three mockup directions (Plate, Instrument, Exam) built from `design/MOCKUP_SPEC.md` into `design/<direction>/out/sheet.png`.
+- Phase 1 is finished. The app is **Tell**, a blind test for motion. Evidence is in `UNIQUENESS.md`.
+- Phase 2, design: three directions were rendered and compared. **Exam** was chosen (D11). `DESIGN_BRIEF.md` is rewritten for it. The all-states refinement is in `design/final/` (agent running). Icon candidates are in `design/icon/` (round three running; `stop` is the base).
+- Phase 3, build: `TellCore` is done and committed (`966d371`), 112 tests pass, run by me. The app model and stage engine are being built from `docs/ENGINE_SPEC.md` (agent running). Screens come next, from `docs/APP_SPEC.md` and `design/final/`.
+
+## How to build and test
+
+- `xcodegen generate && xcodebuild -project Tell.xcodeproj -scheme Tell -configuration Debug -derivedDataPath ./dd build`
+- `xcodebuild -project Tell.xcodeproj -scheme TellCore -derivedDataPath ./dd test`
+- These, git, `sips` and `screencapture` need the sandbox disabled. Launch the app from the terminal tool with `open`, always with `--args -TellDataDirectory <project>/scratch/data` so no file is written outside the project.
 
 ## Next
 
-1. Look at the three contact sheets, compare, pick one, record why in `DECISIONS.md`, add the comparison to `DESIGN_BRIEF.md`.
-2. Take the winner further: all states (first launch, empty, error, Limit test, history), light and dark, and the app icon.
-3. Phase 3: xcodegen project, core logic with tests first, then the reveal.
+1. View `design/final/out/sheet-a.png`, `sheet-b.png`, `sheet-c.png`. Critique. One fix round if needed. Commit.
+2. Pick the icon, build the asset catalog, commit.
+3. Verify the engine layer (build, tests, `-TellSelfTest`, launch), commit.
+4. Screens layer: Bench, Test, Reveal first, then Limit, Logbook, Settings, menus, Help, Save Card, accessibility.
+5. Phase 4: five full test and polish rounds, `ISSUES.md`.
+6. Deliver: clean checkout build, README, `NEEDS_HUMAN.md`, screenshots.
 
 ## Known issues
 
-- Reddit cannot be searched by the research tools. Say so in `UNIQUENESS.md`.
-- VideoToolbox, screencapture, git, xcodegen and xcodebuild fail inside the command sandbox and run outside it.
-- `otool` fails in the sandbox. Not needed now that Fine Print is dropped.
+- Nobody is at the machine, so no human has judged whether the motions feel different. This goes in `NEEDS_HUMAN.md`.
+- No trackpad, haptics or ProMotion test is possible from here. The external display runs at a fixed 160 Hz.
+- The Limit result headline differs between `design/REFINE_SPEC.md` ("You can feel 9%.") and `docs/APP_SPEC.md`. Use the short headline with the long sentence under it.

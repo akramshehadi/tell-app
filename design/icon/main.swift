@@ -175,8 +175,13 @@ func drawX(_ ctx: CGContext) {
 }
 
 // 3. stop: paper T, vermilion full stop on ink.
-func drawStop(_ ctx: CGContext) {
-    let capH: CGFloat = 600
+struct Ghost { let dx: CGFloat; let alpha: CGFloat }   // dx: distance left of the final T
+
+/// The T + full stop group. `ghosts` are earlier exposures of the T, listed furthest first.
+/// `outline` draws ghosts as strokes (width `strokeW`) knocked out where nearer exposures cover them.
+func drawStopGroup(_ ctx: CGContext, capH: CGFloat, fg: CGColor, ghosts: [Ghost] = [], outline: Bool = false,
+                   strokeW: CGFloat = 0, nudge: CGPoint = CGPoint(x: -6, y: -4),
+                   runs: [Ghost] = [], rule: CGFloat = 0) {
     let T = glyphPath("T", size: 1000)
     let tb = T.boundingBoxOfPath
     // stem edges: x extent of points on the baseline
@@ -195,17 +200,69 @@ func drawStop(_ ctx: CGContext) {
     let dot = stemW * 1.0
     let gap = stemW * 0.34
     let tW = tb.width * k
-    let tLeft: CGFloat = 0
     let stemRight = (stemMax - tb.minX) * k
     let dotLeft = stemRight + gap
     let totalW = max(tW, dotLeft + dot)
-    let ox = 512 - totalW / 2 - 6, oy = 512 - capH / 2 - 4
-    var tr = CGAffineTransform(translationX: -tb.minX, y: -tb.minY).concatenating(CGAffineTransform(scaleX: k, y: k))
-        .concatenating(CGAffineTransform(translationX: ox + tLeft, y: oy))
-    ctx.setFillColor(paper); ctx.addPath(T.copy(using: &tr)!); ctx.fillPath()
+    let spread = ghosts.map { $0.dx }.max() ?? 0
+    let ox = 512 - (totalW + spread) / 2 + spread + nudge.x, oy = 512 - capH / 2 + nudge.y
+    func placed(_ dx: CGFloat) -> CGPath {
+        var tr = CGAffineTransform(translationX: -tb.minX, y: -tb.minY).concatenating(CGAffineTransform(scaleX: k, y: k))
+            .concatenating(CGAffineTransform(translationX: ox - dx, y: oy))
+        return T.copy(using: &tr)!
+    }
+    let final = placed(0)
+    if outline {
+        // stroke sits inside each ghost's silhouette, so ghosts are exactly the size of the final T
+        ctx.setLineWidth(strokeW * 2); ctx.setLineJoin(.miter)
+        for (i, g) in ghosts.enumerated() {
+            ctx.saveGState()
+            // knock out the exposures nearer than this one so lines do not tangle
+            ctx.addRect(CGRect(x: 0, y: 0, width: canvas, height: canvas))
+            for h in ghosts[(i + 1)...] { ctx.addPath(placed(h.dx)) }
+            ctx.addPath(final)
+            ctx.clip(using: .evenOdd)
+            ctx.addPath(placed(g.dx)); ctx.clip()
+            ctx.setStrokeColor(fg.copy(alpha: g.alpha)!)
+            ctx.addPath(placed(g.dx)); ctx.strokePath()
+            ctx.restoreGState()
+        }
+    } else {
+        for g in ghosts {
+            ctx.setFillColor(fg.copy(alpha: g.alpha)!); ctx.addPath(placed(g.dx)); ctx.fillPath()
+        }
+    }
+    // earlier exposures of the full stop (dx in square widths left of the final square), behind the T
+    let finalX = ox + dotLeft
+    if rule > 0, let far = runs.map({ $0.dx }).max() {
+        let x0 = finalX - far * dot
+        ctx.setFillColor(paper.copy(alpha: 0.35)!)
+        ctx.fill(CGRect(x: x0, y: oy - rule, width: finalX + dot - x0, height: rule))
+    }
+    for g in runs {
+        fillSquare(ctx, CGRect(x: finalX - g.dx * dot, y: oy, width: dot, height: dot), vermilion, alpha: g.alpha)
+    }
+    ctx.setFillColor(fg); ctx.addPath(final); ctx.fillPath()
     ctx.setFillColor(vermilion)
-    ctx.fill(CGRect(x: ox + dotLeft, y: oy, width: dot, height: dot))
+    ctx.fill(CGRect(x: finalX, y: oy, width: dot, height: dot))
 }
+
+func drawStop(_ ctx: CGContext) { drawStopGroup(ctx, capH: 600, fg: paper) }
+
+let trailGhosts: [Ghost] = [Ghost(dx: 250, alpha: 0.12), Ghost(dx: 150, alpha: 0.22), Ghost(dx: 74, alpha: 0.38)]
+func drawStopTrail(_ ctx: CGContext) { drawStopGroup(ctx, capH: 420, fg: paper, ghosts: trailGhosts) }
+func drawStopTrailPaper(_ ctx: CGContext) { drawStopGroup(ctx, capH: 420, fg: ink, ghosts: trailGhosts) }
+func drawStopOutline(_ ctx: CGContext) {
+    drawStopGroup(ctx, capH: 420, fg: paper, ghosts: [Ghost(dx: 250, alpha: 0.35), Ghost(dx: 150, alpha: 0.55), Ghost(dx: 74, alpha: 0.85)],
+                  outline: true, strokeW: canvas * 0.015)
+}
+
+// 8-10. the full stop is the thing that moved: earlier exposures of the square, behind the T.
+// Ghost dx is in square widths left of the final square, centre to centre.
+let runGhosts: [Ghost] = [Ghost(dx: 3.1, alpha: 0.18), Ghost(dx: 1.9, alpha: 0.32), Ghost(dx: 0.9, alpha: 0.55)]
+let run2Ghosts: [Ghost] = [Ghost(dx: 3.55, alpha: 0.22), Ghost(dx: 2.45, alpha: 0.45)]
+func drawStopRun(_ ctx: CGContext) { drawStopGroup(ctx, capH: 600, fg: paper, runs: runGhosts) }
+func drawStopRun2(_ ctx: CGContext) { drawStopGroup(ctx, capH: 600, fg: paper, runs: run2Ghosts) }
+func drawStopRunLine(_ ctx: CGContext) { drawStopGroup(ctx, capH: 600, fg: paper, runs: run2Ghosts, rule: canvas * 0.006) }
 
 // 4. trail: the unknown X as a multiple exposure, building from faint to solid.
 func drawTrail(_ ctx: CGContext) {
@@ -229,6 +286,12 @@ let candidates: [Candidate] = [
     Candidate(name: "x", ground: paper, topLift: 0.55, bottomShade: 0.035, edge: rgb(0x000000, 0.10), draw: drawX),
     Candidate(name: "stop", ground: ink, topLift: 0.07, bottomShade: 0.0, edge: rgb(0xFFFFFF, 0.14), draw: drawStop),
     Candidate(name: "trail", ground: paper, topLift: 0.55, bottomShade: 0.035, edge: rgb(0x000000, 0.10), draw: drawTrail),
+    Candidate(name: "stop-trail", ground: ink, topLift: 0.07, bottomShade: 0.0, edge: rgb(0xFFFFFF, 0.14), draw: drawStopTrail),
+    Candidate(name: "stop-trail-paper", ground: paper, topLift: 0.55, bottomShade: 0.035, edge: rgb(0x000000, 0.10), draw: drawStopTrailPaper),
+    Candidate(name: "stop-outline", ground: ink, topLift: 0.07, bottomShade: 0.0, edge: rgb(0xFFFFFF, 0.14), draw: drawStopOutline),
+    Candidate(name: "stop-run", ground: ink, topLift: 0.07, bottomShade: 0.0, edge: rgb(0xFFFFFF, 0.14), draw: drawStopRun),
+    Candidate(name: "stop-run-2", ground: ink, topLift: 0.07, bottomShade: 0.0, edge: rgb(0xFFFFFF, 0.14), draw: drawStopRun2),
+    Candidate(name: "stop-run-line", ground: ink, topLift: 0.07, bottomShade: 0.0, edge: rgb(0xFFFFFF, 0.14), draw: drawStopRunLine),
 ]
 
 // MARK: - Rendering
@@ -300,7 +363,7 @@ func drawText(_ ctx: CGContext, _ s: String, x: CGFloat, y: CGFloat, size: CGFlo
 
 let sizes = [256, 128, 64, 32]
 
-func sheet(_ images: [(String, CGImage)]) -> CGImage {
+func sheet(_ images: [(String, CGImage)], labels: [String]) -> CGImage {
     let pad: CGFloat = 60, groupGap: CGFloat = 64, iconGap: CGFloat = 28
     let groupW: CGFloat = CGFloat(sizes.reduce(0, +)) + iconGap * CGFloat(sizes.count - 1)
     let W = Int(pad * 2 + groupW * CGFloat(images.count) + groupGap * CGFloat(images.count - 1))
@@ -314,9 +377,9 @@ func sheet(_ images: [(String, CGImage)]) -> CGImage {
     for (bg, fg, dim, y0) in strips {
         ctx.setFillColor(bg)
         ctx.fill(CGRect(x: 0, y: y0, width: CGFloat(W), height: stripH))
-        for (gi, (name, img)) in images.enumerated() {
+        for (gi, (_, img)) in images.enumerated() {
             var x = pad + CGFloat(gi) * (groupW + groupGap)
-            drawText(ctx, "\(gi + 1)  \(name)", x: x, y: y0 + stripH - 56, size: 26, color: fg, weight: "HelveticaNeue-Bold")
+            drawText(ctx, labels[gi], x: x, y: y0 + stripH - 56, size: 26, color: fg, weight: "HelveticaNeue-Bold")
             let baseY = y0 + 70
             for s in sizes {
                 let small = s == 1024 ? img : scaled(img, to: s)
@@ -338,7 +401,14 @@ for c in candidates {
     writePNG(img, "\(outDir)/\(c.name)-1024.png")
     rendered.append((c.name, img))
 }
-writePNG(sheet(rendered), "\(outDir)/sheet.png")
+func byName(_ names: [String]) -> [(String, CGImage)] { names.map { n in rendered.first { $0.0 == n }! } }
+let round1 = ["plate", "x", "stop", "trail"]
+writePNG(sheet(byName(round1), labels: round1.enumerated().map { "\($0.offset + 1)  \($0.element)" }), "\(outDir)/sheet.png")
+let round2 = ["stop", "trail", "stop-trail", "stop-trail-paper", "stop-outline"]
+let round2Labels = ["3  stop", "4  trail", "5  stop-trail", "6  stop-trail-paper", "7  stop-outline"]
+writePNG(sheet(byName(round2), labels: round2Labels), "\(outDir)/sheet2.png")
+let round3 = ["stop", "stop-run", "stop-run-2", "stop-run-line"]
+writePNG(sheet(byName(round3), labels: ["3  stop", "8  stop-run", "9  stop-run-2", "10  stop-run-line"]), "\(outDir)/sheet3.png")
 // Debug aid: 64 and 32 px renders enlarged, nearest neighbour, to judge small sizes.
 if CommandLine.arguments.contains("--zoom") {
     let z = makeContext(4 * 256 + 5 * 20, 2 * 256 + 3 * 20)

@@ -101,3 +101,15 @@ Grafts taken from the others:
 Dropped from the brief draft: the New York serif verdict. One grotesque family (Helvetica Neue, which ships with macOS) carries display and text, SF Mono carries specs and numbers.
 
 Colour logic: vermilion always means the unknown or the finding (X, the full stop of the verdict, the gap bracket, a focused field). Amber and blue appear only once the test is over, for A and B, and are always doubled by a label and position.
+
+## D12. Icon: the T with a full stop that has just arrived (2026-12-26)
+
+Ten candidates were rendered over three rounds (`design/icon/out/sheet.png`, `sheet2.png`, `sheet3.png`).
+
+- `plate` (two rows of exposures with a bracket) is the most literal and turns to texture below 64 px.
+- `x` and `trail` (a vermilion X) read as a close or error button. That is the wrong first impression for a tool whose job is trust.
+- `stop` (ink tile, paper T, vermilion square full stop) is the strongest mark and holds at 32 px, but says nothing about motion.
+- Ghost copies of the T (`stop-trail`, `stop-outline`) fused into a staircase.
+- `stop-run-2` keeps `stop` exactly and adds two faint earlier exposures of the square under the T's left arm. The full stop becomes the stimulus that has just come to rest. At 32 px the ghosts fade to almost nothing and the icon is `stop`.
+
+Chosen: `stop-run-2`. The staged icon set is in `design/icon/appiconset/`. It still has to be judged in the real Dock.

@@ -1,0 +1,50 @@
+# Tell app, layer 1: model and engine (no screens yet)
+
+Read `docs/APP_SPEC.md` (behaviour) and skim the public API of `Sources/TellCore`. This layer builds everything under the screens. The screens come in the next layer, written by someone else against this API, so keep it small, documented where a name does not explain itself, and free of visual decisions (no colours, no fonts: those arrive as parameters).
+
+## A. Additions to TellCore (pure, with tests in Tests/TellCoreTests)
+
+1. `BenchDraft` (struct, Equatable, Codable, Sendable): `mode` (`.tell` or `.limit`), `aText`, `bText`, `stimulus` (`StimulusKind`: slide, sheet, scale; a String-backed Codable enum; use it instead of the raw String wherever practical but leave `LogEntry.stimulus` as stored), `limitDimension`, `rounds`.
+   - `var a: Result<ParsedSpec, SpecParseError>`, `var b: ...` computed from the texts.
+   - `var readiness: Readiness` where `Readiness` is `.ready`, or `.blocked(reason: String)`. Blocked when a needed spec does not parse (`Spec A cannot be read.`), when A and B are the same motion in Tell mode (`A and B are the same motion. There is nothing to tell apart.`), when Limit mode with Bounce is asked of a curve (`Bounce needs a spring.`).
+   - `var gap: Gap?` when both parse.
+   - `mutating func paste(_ text: String, into field: Field)`: if the pasted text has exactly two non-empty lines that both parse, fill A and B; otherwise put the text (newlines collapsed to spaces, trimmed) into the named field.
+2. `Examples.all: [Example]` (name, aText, bText) with the five named in APP_SPEC. Every example must parse and be `.ready`; test that.
+3. `Harder.halfway(a: ParsedSpec, b: ParsedSpec) -> String?`: text for a new B halfway between A and B when both are springs (response and damping ratio averaged), both beziers (control points and duration averaged) or both linear. Nil for mixed kinds or when the result equals A to 4 decimal places. Output in B's dialect (CSS text when B was CSS, SwiftUI code otherwise). The output must parse back to the averaged spec; test that.
+4. `PlateGeometry`: given two specs, an exposure count and a travel in points, return for each motion the exposure offsets in points and their times, plus the index pair and offsets of the largest gap snapped to the nearest exposure time. This is what the reveal and the saved card both draw from. Test against `GapAnalysis`.
+
+## B. App target (`Sources/Tell/`), replacing the placeholder
+
+Swift 5 mode, `@MainActor` where UI state lives, the Observation framework (`@Observable`), macOS 14 APIs only.
+
+1. `AppPaths`: `dataDirectory` = `~/Library/Application Support/Tell/` unless `UserDefaults.standard.string(forKey: "TellDataDirectory")` is set (which is how the launch argument `-TellDataDirectory <path>` arrives). `logbookURL`, `settingsURL`.
+2. `AppSettings` (Codable: `rounds` 12 or 24, `soundsOn`, `discardLatePlays`, `windowFrame: String?`, `hasLaunchedBefore`) and `SettingsStore` (load with defaults on missing or corrupt file, atomic save). Do not use UserDefaults for app state.
+3. `StageNSView: NSView` and `StageController` (an `@Observable` class the model owns; the view registers itself with it).
+   - Layer-backed. One object layer. Driven by `NSView.displayLink(target:selector:)`. Each tick: `t = link.targetTimestamp - start`; set the object transform from `spec.progress(at: t)` inside a `CATransaction` with actions disabled; record `link.targetTimestamp` into a `FrameLog` whose expected interval is `link.targetTimestamp - link.timestamp` of the first tick.
+   - `play(_ spec: MotionSpec, completion: @escaping (PlayOutcome) -> Void)` where `PlayOutcome` is `.finished(clean: Bool, frames: Int, worstGap: Double)` or `.cancelled`. A play lasts `settlingDuration + 0.25 s`. Then the object fades out over 0.12 s, jumps back to rest and fades in over 0.12 s, and only then is completion called for a finished play. Calling `play` or `cancel()` during a play cancels it at once, calls its completion with `.cancelled`, and snaps the object to rest without a visible move (opacity 0, reposition, opacity 1 on the next frame).
+   - `stimulus: StimulusKind` decides the geometry. Slide: a square of side `objectSize` travels left to right; travel = width minus margins, capped at 640 pt, centred. Sheet: a panel 62% of the width and 78% of the height rises from fully below the bottom edge to rest on it; the layer clips to bounds. Scale: a rounded rectangle 42% of the width by 56% of the height, centred, scales 0.6 to 1.0.
+   - Appearance comes in as properties: `objectColor`, `objectCornerRadius`, `objectSize`. Ground is transparent.
+   - `StageController` publishes: `isPlaying`, `refreshRate: Double?` (from the link, else `window?.screen?.maximumFramesPerSecond`, else nil), `travelPoints`, and `backingScale`.
+   - Observes `NSWindow.didChangeScreenNotification`: updates the rate and, if a play is running, ends it as `.finished(clean: false, ...)`.
+   - When Reduce Motion is on nothing changes here. The stimulus always moves.
+   - The view is an accessibility element (`.image` role) with a label the model sets.
+   - `StageRepresentable: NSViewRepresentable` wraps it for SwiftUI.
+4. `SoundPlayer`: `AVAudioEngine` with one `AVAudioPlayerNode`, buffers synthesised at start. `tick()` is a 1.6 kHz sine, 28 ms, exponential decay, peak 0.18. `verdict()` is 196 Hz plus 294 Hz, 700 ms, 10 ms attack, exponential decay, peak 0.22. Both do nothing when sounds are off. Starting the engine must never block launch or throw into the UI: on failure, sounds are silently unavailable. Do not start the engine until the first sound is needed.
+5. `AppModel` (`@MainActor @Observable final class`). State: `screen`, `draft: BenchDraft`, `tell: TellSession?`, `limit: LimitSession?`, `lastEntry: LogEntry?`, `logbook`, `settings`, `stage: StageController`, `playing: Stimulus?`, `played: Set<Stimulus>` for the current round (finished clean plays only), `notice: String?` (late frame and similar, cleared on the next play), `banner: String?` (save failure, corrupt logbook), `revealToken: Int` (bumped to restart the reveal), `selectedEntryID`. Intents, each safe to call in any state (they do nothing when they do not apply) and each with a matching `canX` Bool for menus:
+   `begin()`, `play(_:)`, `answer(first: Bool)` (first means A / left), `undoAnswer()`, `endTest()` (no confirmation here; the view asks first), `newTest()`, `runAgain()`, `run24()`, `makeHarder()`, `replayReveal()`, `show(_ screen:)`, `loadExample(_:)`, `open(entry:)`, `delete(entryID:undoManager:)` (registers undo and redo), `copyResult()` (to `NSPasteboard.general`), `resultText: String?`, `retrySave()`.
+   - Tell rounds: `play(.x)` resolves the spec through the session. A finished clean play adds to `played` and calls `recordPlay`. A finished unclean play with `discardLatePlays` on sets `notice = "A frame arrived late. That play does not count."` and is not recorded. `answer` needs `.x` in `played`; otherwise it does nothing and `answerBlockedReason` says `Play X first`.
+   - Limit rounds: stimuli `.a` and `.b` map to the trial's first and second interval. Both must be in `played` before an answer. `answer(first:)` means "the first was quicker" for duration and "the first was bouncier" for bounce; translate to `firstWasMore` correctly for each dimension (quicker means the other one was scaled slower) and cover that mapping with a comment and a debug assertion-free pure helper in TellCore that has a test.
+   - On finishing: build the `LogEntry`, add it to the logbook, save, set the result screen, call `sound.verdict()`. On save failure set `banner = "Could not save this result."` and keep the result on screen.
+   - Answer time: measured from the end of the first finished play of the round to the answer.
+   - A local `NSEvent` keyDown monitor, installed once, maps keys by screen: on test screens `a`, `b`, space (Tell only), left and right arrows; on result screens any of space, return or escape skips the reveal (`revealSkipRequested` counter the view observes). The monitor passes the event through untouched when the first responder is an `NSTextView` (a field editor), when a sheet or alert is attached, or when Command, Control or Option is down.
+   - On init: load settings and logbook; if the logbook was recovered from corruption set the banner text from APP_SPEC; first launch fills the draft from the first example.
+6. `TellApp` (`@main`): one `Window` scene whose content is a temporary `RootView` that is honest but plain: it shows the current screen name and enough plain controls to drive every intent (text fields for A and B, a Begin button, the stage, buttons for play and answer, the result text). It exists so this layer can be run and checked; the designed screens replace it next. Mark the file clearly as the part to be replaced. `applicationShouldTerminateAfterLastWindowClosed` returns true. Minimum window size 860 by 580, default 1200 by 780.
+
+## Verification you must do before reporting
+
+- `xcodegen generate`, build scheme `Tell`, run tests on scheme `TellCore`: zero warnings, zero failures. (Both commands need the sandbox disabled. Always `-derivedDataPath ./dd`. Filter the output.)
+- Launching GUI apps from your shell is blocked. Do not try `open`. I will run the app myself. Instead add a hidden self-test: when launched with `-TellSelfTest <output path>` the app shows its window, runs one Tell session of 4 rounds by calling the model's intents (play A, B, X to completion, answer), writes a JSON report (rounds completed, per-play frame counts, late frames, worst gap, measured refresh rate, final screen, whether the logbook file exists in the data directory) and quits. Keep it under 80 lines and outside the normal code path.
+
+## Rules
+
+No third-party code, no downloads, no `timeout`, no sudo, no git commands, stay inside the project root, do not touch `design/`. Comments only where the why is not obvious. No TODOs. Reply in under 200 words: build and test result lines, anything in this spec you changed and why, and the two parts you trust least.
