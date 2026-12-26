@@ -2,7 +2,7 @@ import Foundation
 
 /// `cubic-bezier(...) 300ms`, `ease-in-out 200ms`, `transition: transform 0.3s ease`, and a bare `300ms`.
 enum CSSDialect {
-    private static let property = Pattern.make(#"\b(?:transition|animation)(?:-[a-z-]+)?\s*:"#)
+    private static let propertyName = #"\b(?:transition|animation)(?:-[a-z-]+)?\s*:"#
     private static let bezier = Pattern.make(#"cubic-bezier\s*\(([^)]*)\)"#)
     private static let steps = Pattern.make(#"\bsteps?\s*\("#)
     private static let time = Pattern.make(
@@ -20,11 +20,9 @@ enum CSSDialect {
 
     static func parse(_ original: String) throws -> ParsedSpec? {
         var text = original.lowercased().replacingOccurrences(of: "!important", with: "")
-        let hasProperty = property.matches(text)
+        let hasProperty = text.range(of: propertyName, options: .regularExpression) != nil
         text = text.replacingOccurrences(of: ";", with: " ")
-        for match in property.all(in: text).reversed() {
-            text.removeSubrange(match.range)
-        }
+            .replacingOccurrences(of: propertyName, with: " ", options: .regularExpression)
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if bareNumber.matches(text) {

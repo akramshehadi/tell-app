@@ -1,0 +1,354 @@
+import Foundation
+import CoreGraphics
+import CoreText
+import ImageIO
+import UniformTypeIdentifiers
+
+// MARK: - Palette
+
+let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
+    CGColor(colorSpace: cs, components: [
+        CGFloat((hex >> 16) & 255) / 255, CGFloat((hex >> 8) & 255) / 255, CGFloat(hex & 255) / 255, a,
+    ])!
+}
+let paper = rgb(0xFBFAF7)
+let ink = rgb(0x111111)
+let vermilion = rgb(0xE03A1E)
+
+// MARK: - Geometry
+
+let canvas: CGFloat = 1024
+let body: CGFloat = 824
+let bodyOrigin: CGFloat = (canvas - body) / 2   // 100
+let bodyRect = CGRect(x: bodyOrigin, y: bodyOrigin, width: body, height: body)
+
+/// Continuous-corner rounded square (figma-style smoothing 0.6, radius 185).
+func squirclePath() -> CGPath {
+    let W = body
+    let r: CGFloat = 185
+    let s: CGFloat = 0.6
+    let p = min((1 + s) * r, W / 2)
+    let arcMeasure = 90 * (1 - s) * .pi / 180
+    let arcLen = sin(arcMeasure / 2) * r * 2.0.squareRoot()
+    let alpha = (.pi / 2 - arcMeasure) / 2
+    let p3p4 = r * tan(alpha / 2)
+    let beta = (.pi / 4) * s
+    let c = p3p4 * cos(beta)
+    let d = c * tan(beta)
+    let b = (p - arcLen - c - d) / 3
+    let a = 2 * b
+
+    // Top-right corner in y-down local coordinates, from (W-p, 0) to (W, p).
+    let start = CGPoint(x: W - p, y: 0)
+    var cur = start
+    var segs: [(CGPoint, CGPoint, CGPoint)] = []
+    func rel(_ dx: CGFloat, _ dy: CGFloat) -> CGPoint { CGPoint(x: cur.x + dx, y: cur.y + dy) }
+    do {
+        let c1 = rel(a, 0), c2 = rel(a + b, 0), e = rel(a + b + c, d)
+        segs.append((c1, c2, e)); cur = e
+    }
+    do {
+        let k = 4.0 / 3.0 * tan(arcMeasure / 4) * r
+        let e = rel(arcLen, arcLen)
+        let c1 = rel(k * cos(alpha), k * sin(alpha))
+        let c2 = CGPoint(x: e.x - k * cos(.pi / 2 - alpha), y: e.y - k * sin(.pi / 2 - alpha))
+        segs.append((c1, c2, e)); cur = e
+    }
+    do {
+        let c1 = rel(d, c), c2 = rel(d, b + c), e = rel(d, a + b + c)
+        segs.append((c1, c2, e)); cur = e
+    }
+
+    // 90 degree clockwise rotation about the centre (y-down): (x, y) -> (W - y, x)
+    let rot = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: W, ty: 0)
+    let path = CGMutablePath()
+    var t = CGAffineTransform.identity
+    for k in 0..<4 {
+        let s0 = start.applying(t)
+        if k == 0 { path.move(to: s0) } else { path.addLine(to: s0) }
+        for (c1, c2, e) in segs {
+            path.addCurve(to: e.applying(t), control1: c1.applying(t), control2: c2.applying(t))
+        }
+        t = t.concatenating(rot)
+    }
+    path.closeSubpath()
+    // y-down local -> canvas y-up
+    var place = CGAffineTransform(translationX: bodyOrigin, y: bodyOrigin + W).scaledBy(x: 1, y: -1)
+    return path.copy(using: &place)!
+}
+
+// MARK: - Text as paths
+
+func fontBold(_ size: CGFloat) -> CTFont { CTFontCreateWithName("HelveticaNeue-Bold" as CFString, size, nil) }
+
+func glyphPath(_ text: String, size: CGFloat, tracking: CGFloat = 0) -> CGPath {
+    let font = fontBold(size)
+    let attr = NSAttributedString(string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+    let line = CTLineCreateWithAttributedString(attr)
+    let out = CGMutablePath()
+    var idx = 0
+    for run in (CTLineGetGlyphRuns(line) as! [CTRun]) {
+        let n = CTRunGetGlyphCount(run)
+        var glyphs = [CGGlyph](repeating: 0, count: n)
+        var pos = [CGPoint](repeating: .zero, count: n)
+        CTRunGetGlyphs(run, CFRange(location: 0, length: n), &glyphs)
+        CTRunGetPositions(run, CFRange(location: 0, length: n), &pos)
+        for i in 0..<n {
+            if let g = CTFontCreatePathForGlyph(font, glyphs[i], nil) {
+                var tr = CGAffineTransform(translationX: pos[i].x + CGFloat(idx) * tracking, y: pos[i].y)
+                if let moved = g.copy(using: &tr) { out.addPath(moved) }
+            }
+            idx += 1
+        }
+    }
+    return out
+}
+
+/// Scales `path` uniformly so its ink bounding box is `height` tall, then moves its
+/// box so that (anchorX, anchorY) is at the given fractions of the box (0 = left/bottom).
+func fit(_ path: CGPath, height: CGFloat, at p: CGPoint, anchor: CGPoint = CGPoint(x: 0.5, y: 0.5)) -> CGPath {
+    let bb = path.boundingBoxOfPath
+    let k = height / bb.height
+    var t = CGAffineTransform(translationX: -bb.minX, y: -bb.minY).concatenating(CGAffineTransform(scaleX: k, y: k))
+    t = t.concatenating(CGAffineTransform(translationX: p.x - anchor.x * bb.width * k, y: p.y - anchor.y * bb.height * k))
+    return path.copy(using: &t)!
+}
+
+// MARK: - Candidate drawing
+
+struct Candidate {
+    let name: String
+    let ground: CGColor
+    let topLift: CGFloat      // white overlay alpha at top
+    let bottomShade: CGFloat  // black overlay alpha at bottom
+    let edge: CGColor
+    let draw: (CGContext) -> Void
+}
+
+func fillSquare(_ ctx: CGContext, _ rect: CGRect, _ color: CGColor, alpha: CGFloat = 1) {
+    ctx.setFillColor(color.copy(alpha: alpha)!)
+    ctx.fill(rect)
+}
+
+// 1. plate: two rows of exposures, one vermilion bracket at the largest gap.
+func drawPlate(_ ctx: CGContext) {
+    let n = 6
+    let sq: CGFloat = 88
+    let left: CGFloat = 184, travel: CGFloat = 840 - 184 - sq
+    let upperY: CGFloat = 512 + 140, lowerY: CGFloat = 512 - 140
+    let opac: [CGFloat] = [0.20, 0.30, 0.44, 0.60, 0.80, 1.0]
+    func easeA(_ t: CGFloat) -> CGFloat { t }
+    func easeB(_ t: CGFloat) -> CGFloat { 1 - pow(1 - t, 1.9) }
+    var best = 0, bestGap: CGFloat = 0
+    for i in 0..<n {
+        let t = CGFloat(i) / CGFloat(n - 1)
+        let xa = left + travel * easeA(t), xb = left + travel * easeB(t)
+        fillSquare(ctx, CGRect(x: xa, y: upperY - sq / 2, width: sq, height: sq), ink, alpha: opac[i])
+        fillSquare(ctx, CGRect(x: xb, y: lowerY - sq / 2, width: sq, height: sq), ink, alpha: opac[i])
+        if abs(xb - xa) > bestGap { bestGap = abs(xb - xa); best = i }
+    }
+    let t = CGFloat(best) / CGFloat(n - 1)
+    let xa = left + travel * easeA(t) + sq / 2, xb = left + travel * easeB(t) + sq / 2
+    let w: CGFloat = 36
+    let top = upperY - sq / 2 - 14, bot = lowerY + sq / 2 + 14, mid = 512 as CGFloat
+    ctx.setStrokeColor(vermilion)
+    ctx.setLineWidth(w)
+    ctx.setLineJoin(.miter)
+    ctx.setLineCap(.butt)
+    let bp = CGMutablePath()
+    bp.move(to: CGPoint(x: xa, y: top))
+    bp.addLine(to: CGPoint(x: xa, y: mid))
+    bp.addLine(to: CGPoint(x: xb, y: mid))
+    bp.addLine(to: CGPoint(x: xb, y: bot))
+    ctx.addPath(bp)
+    ctx.strokePath()
+}
+
+// 2. x: giant vermilion X, small ink A B above.
+func drawX(_ ctx: CGContext) {
+    let xp = fit(glyphPath("X", size: 1000), height: 520, at: CGPoint(x: 512, y: 182), anchor: CGPoint(x: 0.5, y: 0))
+    let xb = xp.boundingBoxOfPath
+    let ab = fit(glyphPath("A  B", size: 1000, tracking: 40), height: 90, at: CGPoint(x: xb.minX, y: 738), anchor: CGPoint(x: 0, y: 0))
+    ctx.setFillColor(ink); ctx.addPath(ab); ctx.fillPath()
+    ctx.setFillColor(vermilion); ctx.addPath(xp); ctx.fillPath()
+}
+
+// 3. stop: paper T, vermilion full stop on ink.
+func drawStop(_ ctx: CGContext) {
+    let capH: CGFloat = 600
+    let T = glyphPath("T", size: 1000)
+    let tb = T.boundingBoxOfPath
+    // stem edges: x extent of points on the baseline
+    var stemMin = CGFloat.infinity, stemMax = -CGFloat.infinity
+    T.applyWithBlock { e in
+        let el = e.pointee
+        let n = el.type == .addCurveToPoint ? 3 : (el.type == .addQuadCurveToPoint ? 2 : (el.type == .closeSubpath ? 0 : 1))
+        for i in 0..<n {
+            let q = el.points[i]
+            if abs(q.y - tb.minY) < 0.5 { stemMin = min(stemMin, q.x); stemMax = max(stemMax, q.x) }
+        }
+    }
+    let k = capH / tb.height
+    let stemW = (stemMax - stemMin) * k
+    // full stop: a square the width of the stem, tucked under the right arm
+    let dot = stemW * 1.0
+    let gap = stemW * 0.34
+    let tW = tb.width * k
+    let tLeft: CGFloat = 0
+    let stemRight = (stemMax - tb.minX) * k
+    let dotLeft = stemRight + gap
+    let totalW = max(tW, dotLeft + dot)
+    let ox = 512 - totalW / 2 - 6, oy = 512 - capH / 2 - 4
+    var tr = CGAffineTransform(translationX: -tb.minX, y: -tb.minY).concatenating(CGAffineTransform(scaleX: k, y: k))
+        .concatenating(CGAffineTransform(translationX: ox + tLeft, y: oy))
+    ctx.setFillColor(paper); ctx.addPath(T.copy(using: &tr)!); ctx.fillPath()
+    ctx.setFillColor(vermilion)
+    ctx.fill(CGRect(x: ox + dotLeft, y: oy, width: dot, height: dot))
+}
+
+// 4. trail: the unknown X as a multiple exposure, building from faint to solid.
+func drawTrail(_ ctx: CGContext) {
+    let xp = fit(glyphPath("X", size: 1000), height: 500, at: CGPoint(x: 0, y: 262), anchor: CGPoint(x: 0, y: 0))
+    let w = xp.boundingBoxOfPath.width
+    let travel: CGFloat = 170
+    let total = w + travel
+    let x0 = 512 - total / 2
+    let opac: [CGFloat] = [0.14, 0.22, 0.34, 0.52, 0.74, 1.0]
+    func ease(_ t: CGFloat) -> CGFloat { t * t * (3 - 2 * t) }
+    for i in 0..<6 {
+        let dx = x0 + travel * ease(CGFloat(i) / 5)
+        var tr = CGAffineTransform(translationX: dx, y: 0)
+        ctx.setFillColor(vermilion.copy(alpha: opac[i])!)
+        ctx.addPath(xp.copy(using: &tr)!); ctx.fillPath()
+    }
+}
+
+let candidates: [Candidate] = [
+    Candidate(name: "plate", ground: paper, topLift: 0.55, bottomShade: 0.035, edge: rgb(0x000000, 0.10), draw: drawPlate),
+    Candidate(name: "x", ground: paper, topLift: 0.55, bottomShade: 0.035, edge: rgb(0x000000, 0.10), draw: drawX),
+    Candidate(name: "stop", ground: ink, topLift: 0.07, bottomShade: 0.0, edge: rgb(0xFFFFFF, 0.14), draw: drawStop),
+    Candidate(name: "trail", ground: paper, topLift: 0.55, bottomShade: 0.035, edge: rgb(0x000000, 0.10), draw: drawTrail),
+]
+
+// MARK: - Rendering
+
+func makeContext(_ w: Int, _ h: Int) -> CGContext {
+    let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    c.interpolationQuality = .high
+    c.setAllowsAntialiasing(true)
+    c.setShouldAntialias(true)
+    return c
+}
+
+func render(_ cand: Candidate) -> CGImage {
+    let ctx = makeContext(Int(canvas), Int(canvas))
+    let shape = squirclePath()
+    // ground with drop shadow
+    ctx.saveGState()
+    ctx.setShadow(offset: CGSize(width: 0, height: -10), blur: 20, color: rgb(0x000000, 0.30))
+    ctx.setFillColor(cand.ground)
+    ctx.addPath(shape); ctx.fillPath()
+    ctx.restoreGState()
+    // artwork clipped to the shape
+    ctx.saveGState()
+    ctx.addPath(shape); ctx.clip()
+    // faint top-to-bottom tone shift
+    let colors = [rgb(0xFFFFFF, cand.topLift), rgb(0xFFFFFF, 0), rgb(0x000000, 0), rgb(0x000000, cand.bottomShade)] as CFArray
+    let grad = CGGradient(colorsSpace: cs, colors: colors, locations: [0, 0.5, 0.5, 1])!
+    ctx.drawLinearGradient(grad, start: CGPoint(x: 0, y: bodyRect.maxY), end: CGPoint(x: 0, y: bodyRect.minY), options: [])
+    cand.draw(ctx)
+    // 1 px inner edge
+    ctx.addPath(shape)
+    ctx.setStrokeColor(cand.edge)
+    ctx.setLineWidth(2)
+    ctx.strokePath()
+    ctx.restoreGState()
+    return ctx.makeImage()!
+}
+
+func writePNG(_ img: CGImage, _ path: String) {
+    let url = URL(fileURLWithPath: path) as CFURL
+    let dest = CGImageDestinationCreateWithURL(url, UTType.png.identifier as CFString, 1, nil)!
+    CGImageDestinationAddImage(dest, img, nil)
+    guard CGImageDestinationFinalize(dest) else { fatalError("write failed: \(path)") }
+}
+
+/// Halving downscale for clean small sizes.
+func scaled(_ img: CGImage, to size: Int) -> CGImage {
+    var cur = img
+    while cur.width > size {
+        let next = max(size, cur.width / 2)
+        let c = makeContext(next, next)
+        c.draw(cur, in: CGRect(x: 0, y: 0, width: next, height: next))
+        cur = c.makeImage()!
+    }
+    return cur
+}
+
+func drawText(_ ctx: CGContext, _ s: String, x: CGFloat, y: CGFloat, size: CGFloat, color: CGColor, weight: String = "HelveticaNeue-Medium") {
+    let font = CTFontCreateWithName(weight as CFString, size, nil)
+    let attr = NSAttributedString(string: s, attributes: [
+        NSAttributedString.Key(kCTFontAttributeName as String): font,
+        NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
+    ])
+    let line = CTLineCreateWithAttributedString(attr)
+    ctx.textPosition = CGPoint(x: x, y: y)
+    CTLineDraw(line, ctx)
+}
+
+let sizes = [256, 128, 64, 32]
+
+func sheet(_ images: [(String, CGImage)]) -> CGImage {
+    let pad: CGFloat = 60, groupGap: CGFloat = 64, iconGap: CGFloat = 28
+    let groupW: CGFloat = CGFloat(sizes.reduce(0, +)) + iconGap * CGFloat(sizes.count - 1)
+    let W = Int(pad * 2 + groupW * CGFloat(images.count) + groupGap * CGFloat(images.count - 1))
+    let stripH: CGFloat = 390
+    let H = Int(stripH * 2)
+    let ctx = makeContext(W, H)
+    let strips: [(CGColor, CGColor, CGColor, CGFloat)] = [
+        (rgb(0xE8E8E8), rgb(0x111111), rgb(0x555555), stripH),   // light strip on top
+        (rgb(0x2A2A2A), rgb(0xF2F2F2), rgb(0x9A9A9A), 0),        // dark strip below
+    ]
+    for (bg, fg, dim, y0) in strips {
+        ctx.setFillColor(bg)
+        ctx.fill(CGRect(x: 0, y: y0, width: CGFloat(W), height: stripH))
+        for (gi, (name, img)) in images.enumerated() {
+            var x = pad + CGFloat(gi) * (groupW + groupGap)
+            drawText(ctx, "\(gi + 1)  \(name)", x: x, y: y0 + stripH - 56, size: 26, color: fg, weight: "HelveticaNeue-Bold")
+            let baseY = y0 + 70
+            for s in sizes {
+                let small = s == 1024 ? img : scaled(img, to: s)
+                ctx.draw(small, in: CGRect(x: x, y: baseY + (256 - CGFloat(s)) / 2, width: CGFloat(s), height: CGFloat(s)))
+                drawText(ctx, "\(s)", x: x, y: y0 + 34, size: 15, color: dim)
+                x += CGFloat(s) + iconGap
+            }
+        }
+    }
+    return ctx.makeImage()!
+}
+
+// MARK: - Main
+
+let outDir = "out"
+var rendered: [(String, CGImage)] = []
+for c in candidates {
+    let img = render(c)
+    writePNG(img, "\(outDir)/\(c.name)-1024.png")
+    rendered.append((c.name, img))
+}
+writePNG(sheet(rendered), "\(outDir)/sheet.png")
+// Debug aid: 64 and 32 px renders enlarged, nearest neighbour, to judge small sizes.
+if CommandLine.arguments.contains("--zoom") {
+    let z = makeContext(4 * 256 + 5 * 20, 2 * 256 + 3 * 20)
+    z.interpolationQuality = .none
+    z.setFillColor(rgb(0xE8E8E8)); z.fill(CGRect(x: 0, y: 0, width: 2000, height: 600))
+    for (i, (_, img)) in rendered.enumerated() {
+        let x = CGFloat(20 + i * 276)
+        z.draw(scaled(img, to: 64), in: CGRect(x: x, y: 296, width: 256, height: 256))
+        z.draw(scaled(img, to: 32), in: CGRect(x: x, y: 20, width: 256, height: 256))
+    }
+    writePNG(z.makeImage()!, "out/_zoom.png")
+}
+print("ok")
