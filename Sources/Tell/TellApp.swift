@@ -2,6 +2,18 @@ import AppKit
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSWindow.allowsAutomaticWindowTabbing = false
+    }
+
+    /// SwiftUI leaves an empty Format menu behind when its commands are replaced, and puts it back
+    /// whenever it rebuilds the menu bar.
+    func applicationDidUpdate(_ notification: Notification) {
+        guard let menu = NSApp.mainMenu, let format = menu.item(withTitle: "Format"),
+              format.submenu?.items.isEmpty ?? true else { return }
+        menu.removeItem(format)
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
@@ -18,16 +30,7 @@ struct TellApp: App {
         }
         .defaultSize(width: 1200, height: 780)
         .windowResizability(.contentMinSize)
-        .commands {
-            CommandGroup(after: .toolbar) {
-                Button("Logbook") { model.show(.logbook) }
-                    .keyboardShortcut("l")
-                    .disabled(!model.canShow(.logbook))
-                Button("Bench") { model.show(.bench) }
-                    .keyboardShortcut("b")
-                    .disabled(!model.canShow(.bench))
-            }
-        }
+        .commands { TellCommands(model: model) }
         Settings { SettingsView(model: model) }
     }
 }

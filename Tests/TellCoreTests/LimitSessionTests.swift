@@ -244,4 +244,26 @@ final class LimitSessionTests: XCTestCase {
         XCTAssertGreaterThan(median, 0.07)
         XCTAssertLessThan(median, 0.14)
     }
+
+    // MARK: Staircase history
+
+    func testResultKeepsEveryDeltaAndWhereTheStaircaseTurned() throws {
+        var (session, rng) = try make(.duration, seed: 7)
+        run(&session, &rng) { $0 % 5 != 4 }
+        let result = try XCTUnwrap(session.result)
+        XCTAssertEqual(result.deltas, session.trials.map(\.delta))
+        XCTAssertEqual(result.deltas.count, result.trials)
+        XCTAssertEqual(result.reversalRounds.count, result.reversals)
+        XCTAssertEqual(result.reversalRounds, result.reversalRounds.sorted())
+        XCTAssertTrue(result.reversalRounds.allSatisfy { result.deltas.indices.contains($0) })
+    }
+
+    func testResultFromAnOlderLogbookDecodesWithoutHistory() throws {
+        let json = #"{"threshold":0.09,"dimension":"duration","trials":20,"reversals":8,"hitCeiling":false,"hitFloor":false}"#
+        let result = try JSONDecoder().decode(LimitResult.self, from: Data(json.utf8))
+        XCTAssertEqual(result.deltas, [])
+        XCTAssertEqual(result.reversalRounds, [])
+        let again = try JSONDecoder().decode(LimitResult.self, from: JSONEncoder().encode(result))
+        XCTAssertEqual(again, result)
+    }
 }

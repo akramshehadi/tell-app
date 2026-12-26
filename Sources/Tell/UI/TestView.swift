@@ -22,7 +22,8 @@ struct TestView: View {
                 question(grid, layout, limit: limit)
             }
             if limit {
-                ProgressStrokes(count: 8, done: model.limit?.reversals ?? 0, y: layout.strokesY, height: layout.strokesHeight)
+                ProgressStrokes(
+                    count: LimitSession.maxTrials, done: limitAnswered, y: layout.strokesY, height: layout.strokesHeight, packed: true)
             } else {
                 ProgressStrokes(
                     count: model.tell?.rounds ?? model.draft.rounds, done: model.tell?.currentIndex ?? 0, y: layout.strokesY,
@@ -40,11 +41,13 @@ struct TestView: View {
         }
     }
 
+    /// `trials` holds the unanswered current trial too, so the answered ones are counted by their answer.
+    private var limitAnswered: Int { model.limit?.trials.filter { $0.answeredFirst != nil }.count ?? 0 }
+
     private func configureStage() {
         model.stage.objectColor = Theme.stageObject
         model.stage.objectCornerRadius = Theme.objectRadius
         model.stage.objectSize = Theme.objectSize
-        model.stage.accessibilityLabel = "Motion stage"
         model.syncStage()
     }
 
@@ -137,10 +140,9 @@ struct TestView: View {
     private func footer(_ grid: Grid, _ layout: TestLayout, limit: Bool) -> some View {
         Surface {
             if limit {
-                label("Round \(model.limit?.trials.count ?? 1)", theme, x: grid.x(1), base: layout.footerBase, size: 10.5, color: theme.ink, bold: true)
                 label(
-                    "Reversal \(model.limit?.reversals ?? 0) of 8", theme, x: grid.x(3), base: layout.footerBase, size: 10.5,
-                    color: theme.ink, bold: true)
+                    "Round \(limitAnswered + 1)  \u{00B7}  Reversal \(model.limit?.reversals ?? 0) of \(LimitSession.maxReversals)", theme,
+                    x: grid.x(1), base: layout.footerBase, size: 10.5, color: theme.ink, bold: true)
             } else {
                 label(
                     "Round \(min((model.tell?.currentIndex ?? 0) + 1, model.tell?.rounds ?? model.draft.rounds)) of \(model.tell?.rounds ?? model.draft.rounds)",
@@ -151,6 +153,6 @@ struct TestView: View {
                 size: 10.5, color: theme.mute, x: grid.x(7), base: layout.footerBase, width: grid.w(6), trailing: true)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(limit ? "Round \(model.limit?.trials.count ?? 1). Nothing is marked right or wrong." : "Round \(min((model.tell?.currentIndex ?? 0) + 1, model.tell?.rounds ?? model.draft.rounds)) of \(model.tell?.rounds ?? model.draft.rounds). Nothing is marked right or wrong until the end.")
+        .accessibilityLabel(limit ? "Round \(limitAnswered + 1), reversal \(model.limit?.reversals ?? 0) of \(LimitSession.maxReversals). Nothing is marked right or wrong." : "Round \(min((model.tell?.currentIndex ?? 0) + 1, model.tell?.rounds ?? model.draft.rounds)) of \(model.tell?.rounds ?? model.draft.rounds). Nothing is marked right or wrong until the end.")
     }
 }

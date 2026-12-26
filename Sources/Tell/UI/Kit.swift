@@ -112,3 +112,11 @@ func middleTruncated(_ string: String, _ font: NSFont, to width: CGFloat) -> Str
     }
     return "…"
 }
+
+/// `text` set in mono: shrunk first, down to `floor`, then cut in the middle, so it always stays inside `avail`.
+func fitLine(
+    _ text: String, size: CGFloat, avail: CGFloat, floor: CGFloat = 10, weight: NSFont.Weight = .regular
+) -> (text: String, size: CGFloat) {
+    let fitted = fitMono(text, size: size, avail: avail, floor: floor, weight: weight)
+    return (middleTruncated(text, nsMono(fitted, weight), to: avail), fitted)
+}

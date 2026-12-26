@@ -18,10 +18,19 @@ final class BenchDraftTests: XCTestCase {
     }
 
     func testBlockedWhenBIsUnreadableInTellButNotInLimit() {
-        var draft = BenchDraft(aText: spring, bText: "")
+        var draft = BenchDraft(aText: spring, bText: "nonsense")
         XCTAssertEqual(draft.readiness, .blocked(reason: "Spec B cannot be read."))
         draft.mode = .limit
         XCTAssertEqual(draft.readiness, .ready, "Limit has no B")
+    }
+
+    func testEmptyFieldsAskCalmlyInsteadOfReportingAnError() {
+        XCTAssertEqual(BenchDraft().readiness, .blocked(reason: "Add an animation to A."))
+        XCTAssertEqual(BenchDraft(aText: "  \n ", bText: other).readiness, .blocked(reason: "Add an animation to A."))
+        XCTAssertEqual(BenchDraft(aText: spring).readiness, .blocked(reason: "Add an animation to B."))
+        XCTAssertEqual(BenchDraft(mode: .limit, aText: spring).readiness, .ready, "Limit has no B to fill")
+        XCTAssertTrue(BenchDraft.isEmpty(" \t"))
+        XCTAssertFalse(BenchDraft.isEmpty("x"))
     }
 
     func testSameMotionIsBlockedEvenWhenWrittenTwoWays() {

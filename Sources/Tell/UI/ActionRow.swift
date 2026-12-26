@@ -5,7 +5,6 @@ struct ActionItem: Identifiable {
     let title: String
     /// What the hint at the right of the cell reads, such as `⇧⌘C`.
     let keys: String
-    var shortcut: KeyboardShortcut?
     var enabled = true
     /// Shown under the row and read as the hint while the action is disabled.
     var reason: String?
@@ -25,25 +24,31 @@ struct ActionRow: View {
     var live = true
     let focus: FocusID
 
+    /// Column spans that cover all 12 columns: the first cells take the remainder, so 5 items are 3, 3, 2, 2, 2.
+    static func spans(_ count: Int) -> [Int] {
+        guard count > 0 else { return [] }
+        return (0..<count).map { 12 / count + ($0 < 12 % count ? 1 : 0) }
+    }
+
     var body: some View {
         let grid = page.grid
-        let span = 12 / items.count
+        let spans = Self.spans(items.count)
         Surface {
             rect(grid.margin, y, grid.content, 1, theme.ink)
             rect(grid.margin, y + height, grid.content, 1, theme.ink)
             ForEach(items.indices, id: \.self) { index in
                 let item = items[index]
-                let x = grid.x(1 + index * span)
-                let w = grid.w(span)
+                let x = grid.x(1 + spans[..<index].reduce(0, +))
+                let w = grid.w(spans[index])
                 let enabled = live && item.enabled
                 if index > 0 { rect(x - Grid.gutter / 2, y + 1, 1, height - 1, theme.hair) }
                 PlacedButton(
                     id: item.id, x: x - 12, y: y + 1, w: w + 24, h: height - 1, enabled: enabled, label: item.title,
-                    hint: item.reason ?? item.hint, mark: .underline, shortcut: item.shortcut, focus: focus,
+                    hint: item.reason ?? item.hint, mark: .underline, focus: focus,
                     action: item.action
                 ) {
                     cap(
-                        item.title, HN.f("Medium", 15), size: 15, color: item.enabled ? theme.ink : theme.faint, x: 12,
+                        item.title, HN.f("Medium", 15), size: 15, color: item.enabled ? theme.ink : theme.mute, x: 12,
                         base: (height - 1) / 2 + 5.5)
                     shortcutHint(item.keys, theme, x: 12, base: (height - 1) / 2 + 4, width: w)
                 }

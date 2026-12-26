@@ -42,7 +42,7 @@ struct Header: View {
                 hint: "Shows the tests you have kept.", mark: .underline, focus: focus,
                 action: { model.show(.logbook) }
             ) {
-                label("Logbook", theme, x: 0, base: 11, size: 11, color: model.canShow(.logbook) ? theme.ink : theme.faint, width: 80, trailing: true)
+                label("Logbook", theme, x: 0, base: 11, size: 11, color: model.canShow(.logbook) ? theme.ink : theme.mute, width: 80, trailing: true)
             }
         }
     }
@@ -53,7 +53,9 @@ struct Header: View {
         case .tell: return "Test"
         case .limit: return "Limit"
         case .tellResult, .limitResult: return "Result"
-        case .logbook: return "Logbook"
+        case .logbook:
+            guard let entry = model.openedEntry else { return "Logbook" }
+            return "Logbook  \u{00B7}  \(LogText.day(entry.date))"
         }
     }
 
@@ -66,6 +68,7 @@ struct Header: View {
         case .limit: return [stimulus, "Limit", model.draft.limitDimension == .duration ? "Duration" : "Bounce"].joined(separator: dot)
         case let .tellResult(entry), let .limitResult(entry): return Self.echo(of: entry, dot: dot)
         case .logbook:
+            if let entry = model.openedEntry { return Self.echo(of: entry, dot: dot) }
             let all = model.logbook.entries
             if all.isEmpty { return nil }
             let tells = all.filter { if case .tell = $0.kind { return true } else { return false } }.count

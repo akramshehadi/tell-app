@@ -1,34 +1,45 @@
 import SwiftUI
 import TellCore
 
-/// A parse suggestion split into its lead-in and the part worth clicking. `replacement` is set only when the
-/// suggested text is itself a spec that parses, so a click can put it straight into the field.
+/// A parse suggestion split into lines, one candidate per line: `Try ...` then `or ...`. `replacement` is set
+/// only when a line's text is itself a spec that parses, so a click can put it straight into the field.
 struct Suggestion {
-    let lead: String
-    let text: String
-    let replacement: String?
+    struct Line {
+        let lead: String
+        let text: String
+        let replacement: String?
+    }
+
+    let lines: [Line]
 
     init(_ raw: String) {
         let prefix = "Try "
         guard raw.hasPrefix(prefix) else {
-            lead = ""
-            text = raw
-            replacement = nil
+            lines = [Line(lead: "", text: raw, replacement: nil)]
             return
         }
-        lead = prefix
-        text = String(raw.dropFirst(prefix.count))
-        let candidates = text.components(separatedBy: " or ")
-            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ". ")) }
-        replacement = candidates.first { if case .success = SpecParser.parse($0) { return true } else { return false } }
+        let candidates = String(raw.dropFirst(prefix.count)).components(separatedBy: " or ")
+        lines = candidates.prefix(2).enumerated().map { index, candidate in
+            let text = index == 1 && candidates.count > 2 ? candidates[1...].joined(separator: " or ") : candidate
+            let cleaned = candidate.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+            let parses: Bool
+            if case .success = SpecParser.parse(cleaned) { parses = true } else { parses = false }
+            return Line(lead: index == 0 ? prefix : "or ", text: text, replacement: parses ? cleaned : nil)
+        }
     }
 }
 
 enum SpecStatus {
     case ok(String, note: String?)
+    /// Nothing typed yet. A prompt, not a complaint.
+    case empty(String)
     case error(String, Suggestion?)
 
-    init(_ result: Result<ParsedSpec, SpecParseError>) {
+    init(_ result: Result<ParsedSpec, SpecParseError>, text: String, prompt: String) {
+        if BenchDraft.isEmpty(text) {
+            self = .empty(prompt)
+            return
+        }
         switch result {
         case let .success(parsed): self = .ok(parsed.spec.summary, note: parsed.note)
         case let .failure(error): self = .error(error.message, error.suggestion.map(Suggestion.init))
@@ -78,37 +89,51 @@ struct SpecFieldView: View {
         }
     }
 
+    /// The status lines sit one marker's width right of the field and never past its right end, at any window size.
+    private var lineWidth: CGFloat { fieldW - 17 }
+
     @ViewBuilder private func statusLine(fieldX: CGFloat, up: CGFloat) -> some View {
         switch status {
         case let .ok(summary, note):
+            let summaryLine = fitLine(summary, size: 12, avail: lineWidth)
             rect(fieldX, 179 + up - (note == nil ? 0 : 18), 7, 7, theme.ink)
-            let summarySize = fitMono(summary, size: 12, avail: fieldW - 17)
-            cap(summary, mono(summarySize), size: summarySize, color: theme.ink, x: fieldX + 17, base: 186 + up - (note == nil ? 0 : 18))
+            cap(summaryLine.text, mono(summaryLine.size), size: summaryLine.size, color: theme.ink, x: fieldX + 17, base: 186 + up - (note == nil ? 0 : 18))
             if let note {
-                let noteSize = fitMono(note, size: 12, avail: fieldW - 17)
-                cap(note, mono(noteSize), size: noteSize, color: theme.mute, x: fieldX + 17, base: 186 + up)
+                let noteLine = fitLine(note, size: 12, avail: lineWidth)
+                cap(noteLine.text, mono(noteLine.size), size: noteLine.size, color: theme.mute, x: fieldX + 17, base: 186 + up)
             }
+        case let .empty(prompt):
+            let line = fitLine(prompt, size: 12, avail: fieldW)
+            cap(line.text, mono(line.size), size: line.size, color: theme.mute, x: fieldX, base: 186 + up)
         case let .error(message, suggestion):
             frameRect(fieldX, 161 + up, 7, 7, theme.ink, 1)
-            let messageSize = fitMono(message, size: 12, avail: fieldW - 17, weight: .semibold)
-            cap(message, mono(messageSize, .semibold), size: messageSize, color: theme.ink, x: fieldX + 17, base: 168 + up)
-            if let suggestion { suggestionLine(suggestion, fieldX: fieldX, up: up) }
+            let line = fitLine(message, size: 12, avail: lineWidth, weight: .semibold)
+            cap(line.text, mono(line.size, .semibold), size: line.size, color: theme.ink, x: fieldX + 17, base: 168 + up)
+            if let suggestion {
+                ForEach(suggestion.lines.indices, id: \.self) { index in
+                    suggestionLine(suggestion.lines[index], index: index, fieldX: fieldX, up: up)
+                }
+            }
         }
     }
 
-    @ViewBuilder private func suggestionLine(_ suggestion: Suggestion, fieldX: CGFloat, up: CGFloat) -> some View {
-        let lead = Text(suggestion.lead).foregroundColor(theme.mute)
-        if let replacement = suggestion.replacement {
-            let width = textWidth(suggestion.lead + suggestion.text, nsMono(12))
+    @ViewBuilder private func suggestionLine(_ line: Suggestion.Line, index: Int, fieldX: CGFloat, up: CGFloat) -> some View {
+        let leadWidth = textWidth(line.lead, nsMono(12))
+        let fitted = fitLine(line.text, size: 12, avail: lineWidth - leadWidth)
+        let size = fitted.size
+        let base = 186 + up + CGFloat(index) * 15
+        let lead = Text(line.lead).foregroundColor(theme.mute)
+        if let replacement = line.replacement {
+            let width = leadWidth * size / 12 + textWidth(fitted.text, nsMono(size))
             PlacedButton(
-                id: "suggest\(letter)", x: fieldX + 17, y: 170 + up, w: width, h: 20, label: "Use \(replacement)",
-                hint: "Replaces spec \(letter) with this suggestion.", mark: .underline, focus: focus,
+                id: "suggest\(letter)\(index)", x: fieldX + 17, y: base - 16, w: min(width, lineWidth), h: 20,
+                label: "Use \(replacement)", hint: "Replaces spec \(letter) with this suggestion.", mark: .underline, focus: focus,
                 action: { text = replacement }
             ) {
-                cap(Text("\(lead)\(Text(suggestion.text).foregroundColor(theme.ink).underline())").font(mono(12)), size: 12, x: 0, base: 16)
+                cap(Text("\(lead)\(Text(fitted.text).foregroundColor(theme.ink).underline())").font(mono(size)), size: size, x: 0, base: 16)
             }
         } else {
-            cap(Text("\(lead)\(Text(suggestion.text).foregroundColor(theme.mute))").font(mono(12)), size: 12, x: fieldX + 17, base: 186 + up)
+            cap(Text("\(lead)\(Text(fitted.text).foregroundColor(theme.mute))").font(mono(size)), size: size, x: fieldX + 17, base: base)
         }
     }
 }

@@ -29,15 +29,18 @@ struct RevealPlate: View {
             label("Exposures", theme, x: grid.x(1), base: layout.plateLabelBase, size: 9.5, color: theme.ink, bold: true)
             label("Start", theme, x: axis.x0 - 40, base: layout.plateLabelBase, size: 9, width: 80, centered: true)
             label("End", theme, x: axis.x1 - 40, base: layout.plateLabelBase, size: 9, width: 80, centered: true)
+            label(
+                "Exposed every \(Int((plate.exposureInterval * 1000).rounded())) ms", theme, x: grid.right - 260,
+                base: layout.plateLabelBase, size: 9, width: 260, trailing: true)
             canvas { context, _ in
                 drawRails(context)
                 for (spec, track, y, colour) in rows { drawRow(context, spec, track, y, colour, travelled) }
                 if let mark = plate.gapMark, reveal > 0 { drawGap(context, mark, growth: growth) }
-                drawTimeScale(context)
+                drawTravelScale(context)
             }
             letter("A", y: layout.aY, color: theme.amber)
             letter("B", y: layout.bY, color: theme.blue)
-            timeLabels
+            travelLabels
             if let mark = plate.gapMark { gapNote(mark).opacity(reveal) }
         }
         .accessibilityElement(children: .ignore)
@@ -69,9 +72,9 @@ struct RevealPlate: View {
             if index == last {
                 context.fill(path, with: .color(colour))
             } else {
-                let strength = 0.16 + (0.55 - 0.16) * Double(index) / Double(max(last - 1, 1))
+                let strength = 0.28 + (0.62 - 0.28) * Double(index) / Double(max(last - 1, 1))
                 context.fill(path, with: .color(colour.opacity(strength)))
-                context.stroke(path, with: .color(colour.opacity(0.7)), lineWidth: 1)
+                context.stroke(path, with: .color(colour.opacity(0.95)), lineWidth: 1)
             }
         }
         // While it is still travelling the object itself leads its own exposures.
@@ -99,11 +102,12 @@ struct RevealPlate: View {
         context.stroke(bracket, with: .color(theme.accent), lineWidth: 2)
     }
 
-    private func drawTimeScale(_ context: GraphicsContext) {
+    private func drawTravelScale(_ context: GraphicsContext) {
         context.stroke(seg(axis.x0, layout.axisY, axis.x1, layout.axisY), with: .color(theme.ink), lineWidth: 1)
-        for tick in 0..<14 {
-            let x = axis.x0 + CGFloat(tick) / 13 * axis.travel
-            context.stroke(seg(x, layout.axisY, x, layout.axisY + 5), with: .color(theme.ink), lineWidth: 1)
+        for tick in TravelRuler(travel: Double(axis.travel)).ticks {
+            let x = axis.x(tick.offset)
+            context.stroke(
+                seg(x, layout.axisY, x, layout.axisY + (tick.isMajor ? 8 : 4)), with: .color(theme.ink), lineWidth: 1)
         }
     }
 
@@ -116,26 +120,34 @@ struct RevealPlate: View {
         .accessibilityHidden(true)
     }
 
-    private var timeLabels: some View {
+    private var travelLabels: some View {
         ZStack(alignment: .topLeading) {
-            label("Time, ms", theme, x: page.grid.x(1), base: layout.tickLabelBase, size: 9)
-            ForEach(0..<14, id: \.self) { tick in
-                let x = axis.x0 + CGFloat(tick) / 13 * axis.travel
-                let ms = Int((plate.window * 1000 * Double(tick) / 13).rounded())
+            label("Travel, pt", theme, x: page.grid.x(1), base: layout.tickLabelBase, size: 9)
+            ForEach(TravelRuler(travel: Double(axis.travel)).labels, id: \.offset) { tick in
                 cap(
-                    "\(ms)", mono(9), size: 9, color: theme.mute, x: x - 20, base: layout.tickLabelBase, width: 40,
-                    centered: true)
+                    tick.text, mono(9), size: 9, color: theme.mute, x: axis.x(tick.offset) - 25, base: layout.tickLabelBase,
+                    width: 50, centered: true)
             }
         }
         .accessibilityHidden(true)
     }
 
+    /// Beside the bracket, on whichever side has room before the Start or End rule.
     private func gapNote(_ mark: PlateGeometry.GapMark) -> some View {
         let text = gapText
-
-        let x = max(axis.x(mark.aOffset), axis.x(mark.bOffset)) + size / 2 + 16
-        return cap(text, HN.n("Bold", 14), size: 14, color: theme.accent, x: x, base: layout.mid + 5, tracking: 0.1)
-            .accessibilityHidden(true)
+        let font = "HelveticaNeue-Bold"
+        let left = min(axis.x(mark.aOffset), axis.x(mark.bOffset)) + size / 2
+        let right = max(axis.x(mark.aOffset), axis.x(mark.bOffset)) + size / 2
+        let rightRoom = axis.x1 - 12 - (right + 16), leftRoom = left - 16 - (axis.x0 + 12)
+        let onRight = hnWidth(text, font, 14, tracking: 0.1) <= rightRoom || rightRoom >= leftRoom
+        let room = max(40, onRight ? rightRoom : leftRoom)
+        var fontSize: CGFloat = 14
+        while fontSize > 10, hnWidth(text, font, fontSize, tracking: 0.1) > room { fontSize -= 0.5 }
+        let width = hnWidth(text, font, fontSize, tracking: 0.1).rounded(.up) + 2
+        return cap(
+            text, HN.n("Bold", fontSize), size: fontSize, color: theme.accent, x: onRight ? right + 16 : left - 16 - width,
+            base: layout.mid + 5, tracking: 0.1, width: width, trailing: !onRight
+        ).accessibilityHidden(true)
     }
 
     /// The figures of the Largest gap table, not of the nearest exposure pair, so the two always agree.
@@ -149,6 +161,6 @@ struct RevealPlate: View {
         let gap = plate.gapMark == nil ? "" : (points < 1
             ? "The two are never a full point apart."
             : "Furthest apart at \(Int((plate.gap.time * 1000).rounded())) milliseconds, \(Int(points.rounded())) points.")
-        return "Exposure plate. Row A and row B each show 14 exposures at equal steps in time over \(Int((plate.window * 1000).rounded())) milliseconds. \(gap)"
+        return "Exposure plate. Row A and row B each show 14 exposures at equal steps in time, one every \(Int((plate.exposureInterval * 1000).rounded())) milliseconds, over \(Int((plate.window * 1000).rounded())) milliseconds, along a travel of \(Int(axis.travel)) points. \(gap)"
     }
 }

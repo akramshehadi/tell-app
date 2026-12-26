@@ -72,7 +72,7 @@ struct BenchPlot: View {
                 .accessibilityHidden(true)
             }
             if waiting {
-                cap("B is drawn once it parses.", mono(11), size: 11, color: theme.faint, x: grid.x(8), base: yT + 40)
+                cap("B is drawn once it parses.", mono(11), size: 11, color: theme.mute, x: grid.x(8), base: yT + 40)
                     .accessibilityHidden(true)
             }
         }
@@ -90,7 +90,7 @@ struct BenchPlot: View {
                     style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
             }
             label("A", theme, x: grid.right - 105, base: layout.ruleTop + 22, size: 10, color: theme.ink, bold: true)
-            label("B", theme, x: grid.right - 9, base: layout.ruleTop + 22, size: 10, color: showsB ? theme.ink : theme.faint, bold: true)
+            label("B", theme, x: grid.right - 9, base: layout.ruleTop + 22, size: 10, color: showsB ? theme.ink : theme.mute, bold: true)
         }
     }
 

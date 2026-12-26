@@ -1,110 +1,132 @@
 import SwiftUI
 import TellCore
 
-/// Finished tests, newest first. A row opens its plate or staircase in place.
+/// Finished tests, newest first, as a ruled table. Return or a double click opens one in place.
 struct LogbookView: View {
     @Environment(\.theme) private var theme
     @Environment(\.page) private var page
-    @Environment(\.undoManager) private var undoManager
+    @Environment(\.forcedFocus) private var forced
     @FocusState private var focus: String?
 
     let model: AppModel
+    /// Fixed for snapshots, which render outside a window; nil in the app.
+    var now: Date?
 
     var body: some View {
-        if let entry = model.currentEntry {
-            detail(entry)
+        if let entry = model.openedEntry {
+            ResultView(model: model, entry: entry)
         } else if model.logbook.entries.isEmpty {
             empty
         } else {
-            list
+            table
         }
     }
+
+    // MARK: Empty
 
     private var empty: some View {
         let grid = page.grid
+        let size = min(76, LimitLayout.fittingSize("No tests yet", width: grid.content))
         return Surface {
-            cap("Nothing here yet.", HN.f("Bold", 64), size: 64, color: theme.ink, x: grid.x(1), base: 130, tracking: -2.4)
-            cap("Finished tests are kept here, on this Mac.", HN.f("Medium", 22), size: 22, color: theme.mute, x: grid.x(1), base: 190)
-            PlacedButton(
-                id: "bench", x: grid.x(1), y: 224, w: 220, h: 48, label: "Go to the Bench", hint: "Returns to the Bench.",
-                focus: $focus, action: { model.newTest() }
-            ) {
-                frameRect(0, 0, 220, 48, theme.ink, 2)
-                cap("Go to the Bench", HN.f("Medium", 15), size: 15, color: theme.ink, x: 20, base: 29)
-            }
+            cap(
+                "No tests yet.", HN.f("Bold", size), size: size, color: theme.ink, x: grid.x(1), base: 72 + size * 0.714 + 24,
+                tracking: -0.034 * size, lsb: bearing("N", "HelveticaNeue-Bold", size))
+            .accessibilityAddTraits(.isHeader)
+            cap(
+                "Finished tests are kept here, on this Mac.", HN.f("Medium", 22), size: 22, color: theme.mute, x: grid.x(1),
+                base: 72 + size * 0.714 + 24 + 56, width: grid.content)
+            ActionRow(
+                items: [
+                    ActionItem(
+                        id: "new", title: "New test", keys: "\u{2318}N", hint: "Goes back to the Bench.", action: model.newTest)
+                ], y: 72 + size * 0.714 + 24 + 96, height: 48, focus: $focus)
         }
     }
 
-    private var list: some View {
+    // MARK: Table
+
+    private var table: some View {
         let grid = page.grid
         let entries = model.logbook.entries
-        let rowHeight: CGFloat = 56
+        let layout = LimitLayout(page: page, headlineFit: 200)
+        let listTop: CGFloat = 214
+        let actionsY = layout.actionsY
+        let columns: [(String, Int, Bool)] = [
+            ("Date", 1, false), ("Result", 3, false), ("Spec A", 5, false), ("Spec B", 8, false), ("Count", 11, false), ("P", 12, true),
+        ]
+        let reference = now ?? Date()
         return Surface {
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(entries) { entry in
-                        row(entry, grid: grid, height: rowHeight)
+            cap(
+                "Logbook", HN.f("Bold", 72), size: 72, color: theme.ink, x: grid.x(1), base: 140, tracking: -2.4,
+                lsb: bearing("L", "HelveticaNeue-Bold", 72))
+            .accessibilityAddTraits(.isHeader)
+            rect(grid.margin, 168, grid.content, 2, theme.ink)
+            ForEach(columns.indices, id: \.self) { index in
+                let column = columns[index]
+                label(
+                    column.0, theme, x: grid.x(column.1), base: 196, size: 9.5, width: column.2 ? grid.w(1) : nil,
+                    trailing: column.2)
+            }
+            rect(grid.margin, listTop - 1, grid.content, 1, theme.ink)
+
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(entries.indices, id: \.self) { index in
+                            let entry = entries[index]
+                            LogbookRow(
+                                entry: entry, row: LogText.row(for: entry, now: reference),
+                                selected: entry.id == model.selectedEntryID, showsRule: index > 0,
+                                focused: focus == "list" || forced == "list",
+                                select: { model.selectedEntryID = entry.id; focus = "list" },
+                                open: { model.open(entry: entry) }
+                            )
+                            .id(entry.id)
+                        }
+                        theme.ink.frame(width: grid.content, height: 1).frame(maxWidth: .infinity, alignment: .center)
                     }
                 }
-                .padding(.top, 8)
+                .scrollIndicators(.automatic)
+                .onChange(of: model.selectedEntryID) { _, id in
+                    if let id { proxy.scrollTo(id) }
+                }
+                .onAppear { if let id = model.selectedEntryID { proxy.scrollTo(id) } }
             }
-            .scrollIndicators(.never)
-            .frame(width: grid.content, height: max(0, page.height - 72 - 24))
-            .offset(x: grid.margin, y: 72)
+            .frame(width: grid.content + 2 * LogbookRow.overhang, height: max(56, actionsY - 14 - listTop))
+            .offset(x: grid.margin - LogbookRow.overhang, y: listTop)
+            .focusable()
+            .focused($focus, equals: "list")
+            .focusEffectDisabled()
+            .onKeyPress(.return) {
+                model.openSelected()
+                return .handled
+            }
+            .accessibilityElement(children: .contain)
             .accessibilityLabel("Logbook")
+
+            ActionRow(items: actions, y: actionsY, height: layout.actionsHeight, focus: $focus)
         }
-        .onDeleteCommand {
-            if let id = model.selectedEntryID { model.delete(entryID: id, undoManager: undoManager) }
-        }
+        .onAppear { if forced == nil { focus = "list" } }
     }
 
-    private func row(_ entry: LogEntry, grid: Grid, height: CGFloat) -> some View {
-        let (kind, summary) = Self.describe(entry)
-        let date = entry.date.formatted(date: .abbreviated, time: .shortened)
-        return Button { model.open(entry: entry) } label: {
-            ZStack(alignment: .topLeading) {
-                rect(0, 0, grid.content, 1, theme.hair)
-                cap(date, mono(12), size: 12, color: theme.mute, x: 0, base: 34)
-                cap(kind, HN.f("Bold", 15), size: 15, color: theme.ink, x: grid.pitch * 3, base: 34)
-                cap(summary, HN.n("Medium", 15), size: 15, color: theme.ink, x: grid.pitch * 5, base: 34)
-            }
-            .frame(width: grid.content, height: height, alignment: .topLeading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(FlatButtonStyle())
-        .focusEffectDisabled()
-        .accessibilityLabel("\(date), \(kind), \(summary)")
-        .accessibilityHint("Opens the result.")
-    }
-
-    private func detail(_ entry: LogEntry) -> some View {
-        let grid = page.grid
-        return Surface {
-            ResultView(model: model, entry: entry)
-            PlacedButton(
-                id: "back", x: grid.x(1), y: 50, w: 120, h: 16, label: "Back to the list", hint: "Returns to the list of tests.",
-                mark: .underline, focus: $focus, action: { model.selectedEntryID = nil }
-            ) {
-                label("\u{2039} Logbook", theme, x: 0, base: 12, size: 10, color: theme.ink)
-            }
-            PlacedButton(
-                id: "delete", x: grid.right - 140, y: 50, w: 140, h: 16, label: "Delete this entry",
-                hint: "Removes it from the Logbook. Undo brings it back.", mark: .underline, focus: $focus,
-                action: { model.delete(entryID: entry.id, undoManager: undoManager) }
-            ) {
-                label("Delete entry", theme, x: 0, base: 12, size: 10, color: theme.ink, width: 140, trailing: true)
-            }
-        }
-    }
-
-    private static func describe(_ entry: LogEntry) -> (String, String) {
-        switch entry.kind {
-        case let .tell(_, _, _, _, result):
-            return ("Tell", "\(result.correct) of \(result.rounds), p = \(Stats.formatP(result.pValue))")
-        case let .limit(_, _, result):
-            let value = result.dimension == .duration
-                ? "\(Int((result.threshold * 100).rounded()))% in duration" : "\(String(format: "%.2f", result.threshold)) in bounce"
-            return ("Limit", value)
-        }
+    private var actions: [ActionItem] {
+        [
+            ActionItem(
+                id: "open", title: "Open", keys: "\u{21A9}", enabled: model.canOpenSelected,
+                hint: "Shows the selected test.", action: model.openSelected),
+            ActionItem(
+                id: "copy", title: "Copy result", keys: "\u{21E7}\u{2318}C", enabled: model.canCopyResult,
+                hint: "Copies the selected result as plain text.", action: model.copyResult),
+            ActionItem(
+                id: "save", title: "Save card", keys: "\u{2318}S", enabled: model.canSaveCard,
+                hint: "Saves the selected result as a picture.", action: model.saveCard),
+            ActionItem(
+                id: "again", title: "Run again", keys: "\u{21E7}\u{2318}R", enabled: model.canRunAgain,
+                hint: "Runs the selected test again.", action: model.runAgain),
+            ActionItem(
+                id: "delete", title: "Delete", keys: "\u{232B}", enabled: model.canDeleteSelected,
+                reason: model.logbook.isFromNewerVersion ? "This Logbook was written by a newer Tell, so it is read-only." : nil,
+                hint: "Removes the selected test. Undo brings it back.", action: model.deleteSelected),
+        ]
     }
 }

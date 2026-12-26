@@ -28,14 +28,39 @@ public struct LimitResult: Equatable, Codable, Sendable {
     public let reversals: Int
     public let hitCeiling: Bool
     public let hitFloor: Bool
+    /// The delta of every trial in order, for the staircase. Empty for entries kept before it was recorded.
+    public let deltas: [Double]
+    /// Zero-based indexes into `deltas` of the trials that turned the staircase around.
+    public let reversalRounds: [Int]
 
-    public init(threshold: Double, dimension: LimitDimension, trials: Int, reversals: Int, hitCeiling: Bool, hitFloor: Bool) {
+    public init(
+        threshold: Double, dimension: LimitDimension, trials: Int, reversals: Int, hitCeiling: Bool, hitFloor: Bool,
+        deltas: [Double] = [], reversalRounds: [Int] = []
+    ) {
         self.threshold = threshold
         self.dimension = dimension
         self.trials = trials
         self.reversals = reversals
         self.hitCeiling = hitCeiling
         self.hitFloor = hitFloor
+        self.deltas = deltas
+        self.reversalRounds = reversalRounds
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case threshold, dimension, trials, reversals, hitCeiling, hitFloor, deltas, reversalRounds
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        threshold = try c.decode(Double.self, forKey: .threshold)
+        dimension = try c.decode(LimitDimension.self, forKey: .dimension)
+        trials = try c.decode(Int.self, forKey: .trials)
+        reversals = try c.decode(Int.self, forKey: .reversals)
+        hitCeiling = try c.decode(Bool.self, forKey: .hitCeiling)
+        hitFloor = try c.decode(Bool.self, forKey: .hitFloor)
+        deltas = try c.decodeIfPresent([Double].self, forKey: .deltas) ?? []
+        reversalRounds = try c.decodeIfPresent([Int].self, forKey: .reversalRounds) ?? []
     }
 }
 
@@ -45,8 +70,8 @@ public struct LimitSession: Equatable, Codable, Sendable {
 
     private static let floorDelta = 0.005
     private static let minimumDampingRatio = 0.05
-    private static let maxReversals = 8
-    private static let maxTrials = 40
+    public static let maxReversals = 8
+    public static let maxTrials = 40
     private static let pinnedWindow = 6
 
     public let reference: MotionSpec
@@ -56,6 +81,7 @@ public struct LimitSession: Equatable, Codable, Sendable {
     private var correctStreak = 0
     private var lastDirection: Direction?
     private var reversalDeltas: [Double] = []
+    private var reversalRounds: [Int] = []
 
     public init(reference: MotionSpec, dimension: LimitDimension, using rng: inout some RandomNumberGenerator) throws {
         self.reference = reference
@@ -117,7 +143,10 @@ public struct LimitSession: Equatable, Codable, Sendable {
 
         var next = trial.delta
         if let direction {
-            if let lastDirection, lastDirection != direction { reversalDeltas.append(trial.delta) }
+            if let lastDirection, lastDirection != direction {
+                reversalDeltas.append(trial.delta)
+                reversalRounds.append(trials.count - 1)
+            }
             lastDirection = direction
             let step = reversalDeltas.count < 2 ? 1.5 : 1.2
             next = direction == .down ? trial.delta / step : trial.delta * step
@@ -140,6 +169,7 @@ public struct LimitSession: Equatable, Codable, Sendable {
         return LimitResult(
             threshold: threshold, dimension: dimension, trials: trials.count, reversals: reversals,
             hitCeiling: pinnable && lastDeltas.allSatisfy { $0 >= ceiling * (1 - 1e-9) },
-            hitFloor: pinnable && lastDeltas.allSatisfy { $0 <= Self.floorDelta * (1 + 1e-9) })
+            hitFloor: pinnable && lastDeltas.allSatisfy { $0 <= Self.floorDelta * (1 + 1e-9) },
+            deltas: trials.map(\.delta), reversalRounds: reversalRounds)
     }
 }

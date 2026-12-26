@@ -1,8 +1,9 @@
 import AppKit
 import TellCore
 
-/// Hidden check for runs without a person: `-TellSelfTest <report path>` plays one Tell session of 4 rounds
-/// through the model's own intents, writes a JSON report and quits. Nothing else in the app refers to it.
+/// Hidden check for runs without a person: `-TellSelfTest <report path>` plays one Tell session of 4 rounds and
+/// one Limit session through the model's own intents, then looks at the Logbook, the card writer, the menu bar,
+/// colour contrast and the accessibility tree, writes a JSON report and quits. Nothing else in the app refers to it.
 @MainActor
 enum SelfTest {
     static func runIfRequested(_ model: AppModel) async {
@@ -17,50 +18,168 @@ enum SelfTest {
             return done()
         }
 
-        model.loadExample(Examples.all[0])
-        model.draft.mode = .tell
-        model.draft.rounds = 4
-        model.begin()
-        if !(await wait(5) { model.stage.hasWindow }) { problem = "The stage never reached a window." }
-        rounds: while problem == nil, answered < 4 {
-            for stimulus in [Stimulus.a, .b, .x] {
+        /// Plays each stimulus in turn (a play that is discarded is repeated) and records the frame log.
+        func playAll(_ stimuli: [Stimulus], round: Int) async -> Bool {
+            for stimulus in stimuli {
                 var attempts = 0
                 repeat {
                     attempts += 1
                     model.play(stimulus)
-                    guard await wait(10, until: { model.playing == nil }) else { problem = "A play never finished."; break rounds }
+                    guard await wait(10, until: { model.playing == nil }) else { problem = "A play never finished."; return false }
                     let log = model.stage.lastFrameLog
                     plays.append([
-                        "round": answered + 1, "stimulus": stimulus.rawValue, "counted": model.played.contains(stimulus),
+                        "round": round, "stimulus": stimulus.rawValue, "counted": model.played.contains(stimulus),
                         "frames": log?.frameCount ?? 0, "lateFrames": log?.lateFrames ?? 0,
                         "worstGapMs": (log?.worstGap ?? 0) * 1000,
                     ])
                 } while !model.played.contains(stimulus) && attempts < 5
             }
+            return true
+        }
+
+        // `-TellSelfTestQuick YES` stops after the probes of the first screens, for iterating on them.
+        let quick = UserDefaults.standard.bool(forKey: "TellSelfTestQuick")
+        var report: [String: Any] = [:]
+        func probeTree(_ key: String) async {
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            report["ax_" + key] = SelfTestProbes.summary(SelfTestProbes.nodes(in: model.mainWindow))
+        }
+        report["menus"] = SelfTestProbes.menuDump()
+        report["contrast"] = SelfTestProbes.contrast()
+        _ = await wait(5) { model.mainWindow != nil }
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        await probeTree("bench")
+        report["specFieldLabels"] = SelfTestProbes.fieldLabels(in: model.mainWindow)
+
+        // Presses through the accessibility tree, the way VoiceOver does, and checks that the model followed.
+        var presses: [String: Bool] = [:]
+        func press(_ label: String) async -> Bool {
+            let ok = SelfTestProbes.press(label, in: model.mainWindow)
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            return ok
+        }
+
+        model.loadExample(Examples.all[0])
+        model.draft.mode = .tell
+        presses["Limit"] = await press("Limit") && model.draft.mode == .limit
+        presses["Tell"] = await press("Tell") && model.draft.mode == .tell
+        presses["Sheet"] = await press("Sheet") && model.draft.stimulus == .sheet
+        presses["Slide"] = await press("Slide") && model.draft.stimulus == .slide
+        presses["Logbook"] = await press("Logbook") && model.screen == .logbook
+        model.show(.bench)
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        model.draft.rounds = 4
+        presses["Begin"] = await press("Begin") && model.screen == .tell
+        if !(await wait(5) { model.stage.hasWindow }) { problem = "The stage never reached a window." }
+        await probeTree("tell")
+        if quick { problem = "quick" }
+        // Round 1 is played and answered by pressing the buttons.
+        for (label, stimulus) in [("Play A", Stimulus.a), ("Play B", .b), ("Play X", .x)] where problem == nil {
+            var attempts = 0
+            repeat {
+                attempts += 1
+                presses[label] = await press(label)
+                guard await wait(10, until: { model.playing == nil }) else { problem = "\(label) never finished."; break }
+                presses[label] = presses[label]! && model.played.contains(stimulus)
+            } while presses[label] == false && attempts < 3
+        }
+        if problem == nil {
+            presses["X is A"] = await press(Bool.random() ? "X is A" : "X is B") && model.tell?.currentIndex == 1
+            if presses["X is A"] == true { answered = 1 }
+        }
+        while problem == nil, answered < 4 {
+            guard await playAll([.a, .b, .x], round: answered + 1) else { break }
             guard model.canAnswer else { problem = "Answer was refused: \(model.answerBlockedReason ?? "unknown")"; break }
             model.answer(first: Bool.random())
             answered += 1
         }
-
-        let screenName: String
-        switch model.screen {
-        case .bench: screenName = "bench"
-        case .tell: screenName = "tell"
-        case .limit: screenName = "limit"
-        case .tellResult: screenName = "tellResult"
-        case .limitResult: screenName = "limitResult"
-        case .logbook: screenName = "logbook"
+        let tellScreen = name(of: model.screen)
+        let dataDirectory = AppPaths.dataDirectory
+        if let entry = model.currentEntry {
+            let url = dataDirectory.appendingPathComponent("selftest-card-tell.png")
+            report["tellCardWritten"] = model.writeCard(entry, to: url) && fileSize(url) > 10_000
         }
-        var report: [String: Any] = [
-            "roundsCompleted": answered, "plays": plays, "finalScreen": screenName,
-            "measuredRefreshRateHz": model.stage.refreshRate as Any? ?? NSNull(),
-            "logbookFileExists": FileManager.default.fileExists(atPath: AppPaths.logbookURL.path),
-            "dataDirectory": AppPaths.dataDirectory.path, "soundEngineRunning": model.sound.isRunning,
-        ]
-        if let problem { report["problem"] = problem }
+        model.revealSkipRequested += 1
+        await probeTree("tellResult")
+        var newTestAttempts = 0
+        while !SelfTestProbes.nodes(in: model.mainWindow).contains(where: { $0.label == "New test" }), newTestAttempts < 20 {
+            newTestAttempts += 1
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        report["newTestButtonAfterSeconds"] = Double(newTestAttempts) * 0.5
+        report["ax_tellResultLater"] = SelfTestProbes.summary(SelfTestProbes.nodes(in: model.mainWindow))
+        presses["New test"] = await press("New test") && model.screen == .bench
+
+        // A Limit session: random answers until it finishes (at most 40 rounds).
+        var limitRounds = 0
+        if problem == nil {
+            model.newTest()
+            model.loadExample(Examples.all[0])
+            model.draft.mode = .limit
+            model.begin()
+            if model.screen != .limit { problem = "Limit test did not start (screen \(name(of: model.screen)))." }
+            _ = await wait(5) { model.stage.hasWindow }
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            while problem == nil, model.screen == .limit, limitRounds < LimitSession.maxTrials {
+                guard await playAll([.a, .b], round: limitRounds + 1) else { break }
+                guard model.canAnswer else { problem = "Limit answer refused: \(model.answerBlockedReason ?? "unknown")"; break }
+                model.answer(first: Bool.random())
+                limitRounds += 1
+            }
+            if problem == nil, model.screen == .limit { model.endTest() }
+        }
+        report["limitRounds"] = limitRounds
+        report["limitScreen"] = name(of: model.screen)
+        report["limitEntryKind"] = model.currentEntry.map { entry -> String in
+            if case .limit = entry.kind { return "limit" } else { return "tell" }
+        } ?? "none"
+        if let entry = model.currentEntry {
+            let url = dataDirectory.appendingPathComponent("selftest-card-limit.png")
+            report["limitCardWritten"] = model.writeCard(entry, to: url) && fileSize(url) > 10_000
+        }
+        model.revealSkipRequested += 1
+        await probeTree("limitResult")
+
+        // Logbook: open, delete the selected entry, undo it.
+        model.show(.logbook)
+        await probeTree("logbook")
+        let before = model.logbook.entries.count
+        report["logbookEntries"] = before
+        if model.selectedEntryID == nil { model.moveSelection(by: 1) }
+        report["logbookMenu"] = SelfTestProbes.menuDump()
+        model.deleteSelected()
+        let afterDelete = model.logbook.entries.count
+        model.undo()
+        report["deleteUndo"] = ["before": before, "afterDelete": afterDelete, "afterUndo": model.logbook.entries.count]
+
+        report["accessibilityPresses"] = presses
+        report["roundsCompleted"] = answered
+        report["tellScreen"] = tellScreen
+        report["plays"] = plays
+        report["finalScreen"] = name(of: model.screen)
+        report["measuredRefreshRateHz"] = model.stage.refreshRate as Any? ?? NSNull()
+        report["logbookFileExists"] = FileManager.default.fileExists(atPath: AppPaths.logbookURL.path)
+        report["dataDirectory"] = dataDirectory.path
+        report["soundEngineRunning"] = model.sound.isRunning
+        if let problem, !(quick && problem == "quick") { report["problem"] = problem }
         if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
         }
         NSApp.terminate(nil)
+    }
+
+    private static func name(of screen: Screen) -> String {
+        switch screen {
+        case .bench: return "bench"
+        case .tell: return "tell"
+        case .limit: return "limit"
+        case .tellResult: return "tellResult"
+        case .limitResult: return "limitResult"
+        case .logbook: return "logbook"
+        }
+    }
+
+    private static func fileSize(_ url: URL) -> Int {
+        ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int) ?? 0
     }
 }

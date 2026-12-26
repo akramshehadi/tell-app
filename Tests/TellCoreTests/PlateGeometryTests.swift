@@ -24,6 +24,12 @@ final class PlateGeometryTests: XCTestCase {
         XCTAssertEqual(plate.a.offsets.first, 0)
     }
 
+    func testExposureIntervalIsTheStepBetweenExposures() {
+        let plate = PlateGeometry(a: a, b: b, travel: 100)
+        XCTAssertEqual(plate.exposureInterval, plate.a.times[1] - plate.a.times[0], accuracy: 1e-12)
+        XCTAssertEqual(PlateGeometry(a: a, b: b, exposureCount: 1, travel: 100).exposureInterval, 0)
+    }
+
     func testGapMarkSnapsToTheNearestExposureTime() throws {
         let plate = PlateGeometry(a: a, b: b, exposureCount: 14, travel: 640)
         let mark = try XCTUnwrap(plate.gapMark)

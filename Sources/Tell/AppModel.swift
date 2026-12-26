@@ -29,12 +29,14 @@ final class AppModel {
     static let corruptBanner = "The logbook could not be read. It was kept as logbook.corrupt-….json and a new one was started."
     static let newerBanner = "This logbook was written by a newer version of Tell. It can be read here but not changed."
 
-    var screen: Screen = .bench
+    var screen: Screen = .bench {
+        didSet { if screen != oldValue, screen != .logbook { openedEntry = nil } }
+    }
     var draft: BenchDraft
     private(set) var tell: TellSession?
     private(set) var limit: LimitSession?
     private(set) var lastEntry: LogEntry?
-    private(set) var logbook: Logbook
+    var logbook: Logbook
     private(set) var settings: AppSettings
     let stage = StageController()
     /// The stimulus on stage now. In Limit, `.a` and `.b` are the first and second interval.
@@ -44,9 +46,9 @@ final class AppModel {
     var notice: String?
     var banner: String?
     /// Bumped to restart the reveal.
-    private(set) var revealToken = 0
+    var revealToken = 0
     /// Bumped when the person asks to skip the reveal.
-    private(set) var revealSkipRequested = 0
+    var revealSkipRequested = 0
     /// Set by the reveal while it is animating, so keys skip it then and are left alone otherwise.
     @ObservationIgnored var revealRunning = false
     /// The inline "End this test?" question is showing in place of the answer row.
@@ -54,6 +56,12 @@ final class AppModel {
     /// Counts answers refused for want of a play, so the line saying why can flash.
     private(set) var refusedAnswers = 0
     var selectedEntryID: UUID?
+    /// The Logbook entry shown as its result screen, or nil while the list shows.
+    var openedEntry: LogEntry?
+    /// Bumped when any undo manager changes, so the Undo and Redo menu items refresh.
+    var undoRevision = 0
+    /// The window the model's keys and sheets belong to.
+    @ObservationIgnored weak var mainWindow: NSWindow?
     /// True when settings did not exist yet, so the Bench shows its one-sentence explanation.
     let isFirstLaunch: Bool
 
@@ -63,7 +71,9 @@ final class AppModel {
     @ObservationIgnored private var playToken = 0
     @ObservationIgnored private var answerClockStart: TimeInterval?
     @ObservationIgnored private var setup = Setup()
-    @ObservationIgnored private var keyMonitor: Any?
+    @ObservationIgnored var keyMonitor: Any?
+    @ObservationIgnored var cardPanelOpen = false
+    @ObservationIgnored private var draftSave: Task<Void, Never>?
 
     /// What the running session was started from, kept so the logbook entry matches what was played.
     private struct Setup {
@@ -80,13 +90,16 @@ final class AppModel {
         isFirstLaunch = firstLaunch
         settings.hasLaunchedBefore = true
         self.settings = settings
-        if firstLaunch { try? store.save(settings) }
         logbook = Logbook.load(from: AppPaths.logbookURL)
-        draft = BenchDraft(rounds: settings.rounds)
+        var restored = settings.draft ?? BenchDraft()
+        restored.rounds = settings.rounds
         if firstLaunch, let first = Examples.all.first {
-            draft.aText = first.aText
-            draft.bText = first.bText
+            restored.aText = first.aText
+            restored.bText = first.bText
         }
+        draft = restored
+        self.settings.draft = restored
+        if firstLaunch { try? store.save(self.settings) }
         if logbook.recoveredFromCorruption {
             banner = Self.corruptBanner
         } else if logbook.isFromNewerVersion {
@@ -94,6 +107,7 @@ final class AppModel {
         }
         sound.isEnabled = settings.soundsOn
         installKeyMonitor()
+        observeUndoManagers()
     }
 
     // MARK: Navigation
@@ -106,6 +120,11 @@ final class AppModel {
 
     func show(_ target: Screen) {
         guard canShow(target) else { return }
+        if target == .logbook, screen == .logbook {
+            closeEntry()
+            return
+        }
+        if target == .logbook, selectedEntry == nil { selectedEntryID = logbook.entries.first?.id }
         screen = target
     }
 
@@ -130,21 +149,11 @@ final class AppModel {
         screen = .bench
     }
 
-    func canOpen(entry: LogEntry) -> Bool { !screen.isTest && logbook.entries.contains { $0.id == entry.id } }
-
-    /// Shows the entry's plate or staircase again, in the Logbook.
-    func open(entry: LogEntry) {
-        guard canOpen(entry: entry) else { return }
-        selectedEntryID = entry.id
-        screen = .logbook
-        revealToken += 1
-    }
-
     /// The entry the result actions work on: the one on the result screen, or the selected Logbook row.
     var currentEntry: LogEntry? {
         switch screen {
         case let .tellResult(entry), let .limitResult(entry): return entry
-        case .logbook: return logbook.entries.first { $0.id == selectedEntryID }
+        case .logbook: return openedEntry ?? selectedEntry
         default: return nil
         }
     }
@@ -203,7 +212,7 @@ final class AppModel {
         let token = playToken
         playing = stimulus
         stage.stimulus = setup.stimulus
-        stage.accessibilityLabel = "Motion stage, playing \(stimulus.rawValue.uppercased())"
+        stage.accessibilityState = "Playing \(stimulus.rawValue.uppercased())"
         stage.play(spec) { [weak self] outcome in
             self?.finishPlay(stimulus, token: token, outcome: outcome)
         }
@@ -223,13 +232,14 @@ final class AppModel {
     private func finishPlay(_ stimulus: Stimulus, token: Int, outcome: PlayOutcome) {
         guard token == playToken else { return }
         playing = nil
-        stage.accessibilityLabel = "Motion stage"
+        stage.accessibilityState = "Idle"
         guard case let .finished(clean, _, _) = outcome else { return }
         if !clean, settings.discardLatePlays {
             notice = Self.lateFrameNotice
             return
         }
         played.insert(stimulus)
+        announce("Played \(stimulus.rawValue.uppercased())")
         tell?.recordPlay(stimulus)
         if answerClockStart == nil { answerClockStart = ProcessInfo.processInfo.systemUptime }
     }
@@ -248,7 +258,7 @@ final class AppModel {
             guard limit?.current != nil else { return nil }
             switch (played.contains(.a), played.contains(.b)) {
             case (true, true): return nil
-            case (false, false): return "Play A and B first"
+            case (false, false): return "Play both first"
             case (false, true): return "Play A first"
             case (true, false): return "Play B first"
             }
@@ -283,6 +293,11 @@ final class AppModel {
         resetRound()
         notice = nil
         sound.tick()
+        if let tell, !tell.isFinished {
+            announce("Round \(tell.currentIndex + 1) of \(tell.rounds)")
+        } else if let limit, !limit.isFinished {
+            announce("Round \(limit.trials.count)")
+        }
     }
 
     var canUndoAnswer: Bool { screen == .tell && (tell?.currentIndex ?? 0) > 0 }
@@ -346,7 +361,7 @@ final class AppModel {
         revealToken += 1
     }
 
-    private func persistLogbook() {
+    func persistLogbook() {
         do {
             try logbook.save(to: AppPaths.logbookURL)
             if banner == Self.saveFailedBanner { banner = nil }
@@ -382,7 +397,7 @@ final class AppModel {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
-    var canReplayReveal: Bool { currentEntry != nil }
+    var canReplayReveal: Bool { screen.isResult }
 
     func replayReveal() {
         guard canReplayReveal else { return }
@@ -395,7 +410,7 @@ final class AppModel {
     func runAgain() { rerun(rounds: nil) }
 
     var canRun24: Bool {
-        guard let entry = currentEntry, case let .tell(_, _, _, _, result) = entry.kind else { return false }
+        guard !screen.isTest, let entry = currentEntry, case let .tell(_, _, _, _, result) = entry.kind else { return false }
         return result.verdict == .tooClose && result.rounds != 24
     }
 
@@ -416,7 +431,7 @@ final class AppModel {
         start(draft: restored, rounds: restored.rounds)
     }
 
-    private func draft(from entry: LogEntry) -> BenchDraft {
+    func draft(from entry: LogEntry) -> BenchDraft {
         var restored = draft
         restored.stimulus = StimulusKind(rawValue: entry.stimulus) ?? .slide
         switch entry.kind {
@@ -435,7 +450,7 @@ final class AppModel {
 
     /// B moved halfway toward A. Only when both are the same kind of motion and not already together.
     private var harderText: String? {
-        guard let entry = currentEntry, case let .tell(_, _, aText, bText, _) = entry.kind,
+        guard let entry = currentEntry, case let .tell(_, _, aText, bText, result) = entry.kind, result.verdict == .canTell,
               case let .success(a) = SpecParser.parse(aText), case let .success(b) = SpecParser.parse(bText) else { return nil }
         return Harder.halfway(a: a, b: b)
     }
@@ -450,30 +465,6 @@ final class AppModel {
         screen = .bench
     }
 
-    // MARK: Logbook
-
-    func canDelete(entryID: UUID) -> Bool { screen == .logbook && logbook.entries.contains { $0.id == entryID } }
-
-    func delete(entryID: UUID, undoManager: UndoManager?) {
-        guard canDelete(entryID: entryID), let removed = logbook.remove(id: entryID) else { return }
-        if selectedEntryID == entryID { selectedEntryID = nil }
-        persistLogbook()
-        undoManager?.registerUndo(withTarget: self) { model in
-            MainActor.assumeIsolated { model.restore(removed, undoManager: undoManager) }
-        }
-        undoManager?.setActionName("Delete Entry")
-    }
-
-    /// Undo of a delete. Registering the delete again inside it is what makes redo work.
-    private func restore(_ entry: LogEntry, undoManager: UndoManager?) {
-        logbook.insert(entry)
-        persistLogbook()
-        undoManager?.registerUndo(withTarget: self) { model in
-            MainActor.assumeIsolated { model.delete(entryID: entry.id, undoManager: undoManager) }
-        }
-        undoManager?.setActionName("Delete Entry")
-    }
-
     // MARK: Settings
 
     /// Applies, saves and propagates a settings change. A failed save is not worth interrupting anyone for:
@@ -481,85 +472,43 @@ final class AppModel {
     func updateSettings(_ change: (inout AppSettings) -> Void) {
         let before = settings
         change(&settings)
+        settings.draft = draft
         if !([12, 24].contains(settings.rounds)) { settings.rounds = before.rounds }
         if settings.rounds != before.rounds { draft.rounds = settings.rounds }
         sound.isEnabled = settings.soundsOn
         try? settingsStore.save(settings)
     }
 
+    /// Writes the Bench as it stands a moment after the last edit, so typing does not write a file per key.
+    func scheduleDraftSave() {
+        draftSave?.cancel()
+        draftSave = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled, let self else { return }
+            self.updateSettings { _ in }
+        }
+    }
+
     /// The stage follows the Bench's stimulus choice so its travel is known before a test begins.
     func syncStage() { stage.stimulus = draft.stimulus }
-
-    // MARK: Keys
-
-    private func installKeyMonitor() {
-        guard keyMonitor == nil else { return }
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            MainActor.assumeIsolated { self?.handle(event) ?? false } ? nil : event
-        }
-    }
-
-    /// True when the event was used. Text editing, sheets and menu shortcuts are left alone.
-    private func handle(_ event: NSEvent) -> Bool {
-        let window = NSApp.keyWindow
-        guard window?.attachedSheet == nil, NSApp.modalWindow == nil else { return false }
-        let typing = window?.firstResponder is NSTextView
-        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        if modifiers == .command, !typing { return handleCommand(event) }
-        guard !typing, modifiers.isEmpty else { return false }
-        if screen.isTest { return handleTestKey(event) }
-        guard revealRunning, screen.isResult else { return false }
-        revealSkipRequested += 1
-        return true
-    }
-
-    private func handleCommand(_ event: NSEvent) -> Bool {
-        switch event.keyCode {
-        case 47 where screen.isTest:
-            askToEnd()
-        case 6 where screen == .tell:
-            undoAnswer()
-        case 15 where currentEntry != nil && !screen.isTest:
-            replayReveal()
-        default:
-            return false
-        }
-        return true
-    }
-
-    private func handleTestKey(_ event: NSEvent) -> Bool {
-        let key = event.charactersIgnoringModifiers?.lowercased()
-        if confirmingEnd {
-            switch (event.keyCode, key) {
-            case (53, _), (36, _), (76, _): keepGoing()
-            case (_, "e"?): endTest()
-            default: break
-            }
-            return true
-        }
-        switch (event.keyCode, key) {
-        case (53, _): askToEnd()
-        case (123, _): if !event.isARepeat { answer(first: true) }
-        case (124, _): if !event.isARepeat { answer(first: false) }
-        case (_, "a"?): if !event.isARepeat { play(.a) }
-        case (_, "b"?): if !event.isARepeat { play(.b) }
-        case (_, " "?) where screen == .tell: if !event.isARepeat { play(.x) }
-        default: return false
-        }
-        return true
-    }
 
     /// Snapshot rendering only: puts the model in a fixed state without playing anything.
     func pose(
         screen: Screen, tell: TellSession? = nil, limit: LimitSession? = nil, playing: Stimulus? = nil, played: Set<Stimulus> = [],
-        logbook: Logbook? = nil
+        logbook: Logbook? = nil, selected: UUID? = nil, opened: LogEntry? = nil
     ) {
         if let logbook { self.logbook = logbook }
+        if let selected { selectedEntryID = selected }
+        self.screen = screen
+        openedEntry = opened
         self.tell = tell
         self.limit = limit
         self.playing = playing
         self.played = played
-        if case let .tellResult(entry) = screen { selectedEntryID = entry.id }
-        self.screen = screen
+        switch screen {
+        case let .tellResult(entry), let .limitResult(entry): selectedEntryID = entry.id
+        case .logbook: selectedEntryID = selectedEntryID ?? self.logbook.entries.first?.id
+        default: break
+        }
     }
 }

@@ -137,6 +137,8 @@ struct AnswerControl: View {
 }
 
 /// Progress as strokes: answered are heavy, the current one is vermilion, the rest hairline. Never right or wrong.
+/// Tell has one stroke per round at the grid pitch; Limit has up to 40 rounds, so its slots are packed at a fortieth
+/// of the content width.
 struct ProgressStrokes: View {
     @Environment(\.theme) private var theme
     @Environment(\.page) private var page
@@ -145,18 +147,22 @@ struct ProgressStrokes: View {
     let done: Int
     let y: CGFloat
     let height: CGFloat
+    var packed = false
 
     var body: some View {
         let grid = page.grid
+        let pitch = packed ? grid.content / CGFloat(count) : grid.pitch
+        let weight: CGFloat = packed && pitch < 12 ? 3 : 4
         Surface {
             ForEach(0..<count, id: \.self) { index in
                 let finished = index < done, current = index == done
                 rect(
-                    grid.x(index + 1), y, finished || current ? 4 : 1, height,
+                    grid.margin + (packed ? 0 : grid.x(1) - grid.margin) + CGFloat(index) * pitch, y,
+                    finished || current ? weight : 1, height,
                     finished ? theme.ink : (current ? theme.accent : theme.faint))
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(done) of \(count) answered")
+        .accessibilityLabel(packed ? "\(done) rounds answered" : "\(done) of \(count) answered")
     }
 }

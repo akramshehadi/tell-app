@@ -23,6 +23,7 @@ struct WindowFrameKeeper: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window else { return }
+            model.mainWindow = window
             window.setFrameAutosaveName("")
             if let saved = model.settings.windowFrame { window.setFrame(from: saved) }
             let center = NotificationCenter.default
@@ -30,7 +31,11 @@ struct WindowFrameKeeper: NSViewRepresentable {
                 center.addObserver(self, selector: #selector(save), name: name, object: window)
             }
             center.addObserver(self, selector: #selector(save), name: NSApplication.willTerminateNotification, object: nil)
+            center.addObserver(self, selector: #selector(closeHelp), name: NSWindow.willCloseNotification, object: window)
         }
+
+        /// Closing the main window quits the app, so a Help window open beside it goes with it.
+        @objc private func closeHelp() { HelpWindow.shared.close() }
 
         @objc private func save() {
             guard let window else { return }

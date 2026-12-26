@@ -25,7 +25,7 @@ final class StageController {
     @ObservationIgnored var objectColor: NSColor = .controlAccentColor { didSet { view?.configurationChanged() } }
     @ObservationIgnored var objectCornerRadius: CGFloat = 14 { didSet { view?.configurationChanged() } }
     @ObservationIgnored var objectSize: CGFloat = 96 { didSet { view?.configurationChanged() } }
-    @ObservationIgnored var accessibilityLabel = "Motion stage"
+    @ObservationIgnored var accessibilityState = "Idle"
 
     var hasWindow: Bool { view?.window != nil }
 
@@ -150,7 +150,8 @@ final class StageNSView: NSView {
 
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .image }
-    override func accessibilityLabel() -> String? { controller?.accessibilityLabel }
+    override func accessibilityLabel() -> String? { "Stage" }
+    override func accessibilityValue() -> Any? { controller?.accessibilityState ?? "Idle" }
 
     // MARK: Lifecycle
 

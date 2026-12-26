@@ -1,0 +1,88 @@
+import Foundation
+
+/// The words of the Help window. Plain sentences, no pictures.
+enum HelpContent {
+    struct Section: Identifiable {
+        let title: String
+        let paragraphs: [String]
+        var id: String { title }
+    }
+
+    static let sections: [Section] = [
+        Section(title: "How the test works", paragraphs: [
+            "Tell is a blind test for motion. You paste two animations, A and B, and it plays them on a small stage.",
+            "Each round plays A, then B, then a third play, X, which is secretly one of the two. You say which one X was. Nothing is marked right or wrong while you go.",
+            "After 12 rounds (or 24, in Settings) Tell gives an exact verdict and shows you what you were hearing with your eyes.",
+        ]),
+        Section(title: "What the verdict means", paragraphs: [
+            "You can tell. The chance of getting this many right by guessing is 5% or less.",
+            "You were guessing. Guessing would do this well more than one time in five.",
+            "Too close to call. In between: more than chance would give you, not enough to be sure. A test of 24 rounds settles it more firmly.",
+            "The line under the rounds says it in plain words: how often pure chance would score as well as you did.",
+        ]),
+        Section(title: "Reading the plate", paragraphs: [
+            "After a Tell test the plate draws A and B as they were shown: one picture of the object at every moment the display showed it, in equal steps of time.",
+            "Where the pictures bunch together the motion was slow, and where they spread apart it was fast. The bracket marks the moment the two animations were furthest apart, and how far that was in points.",
+        ]),
+        Section(title: "Limit", paragraphs: [
+            "A Limit test finds the smallest change you can feel. It plays a reference against a version of it that is changed by some amount, and you say which was quicker, or bouncier.",
+            "Two right answers in a row make the change smaller. One wrong answer makes it larger. The staircase is that path, one step per round. The test stops after eight turnarounds, or 40 rounds.",
+            "The threshold is the average of the turnarounds: the change you get right about 71% of the time. If you reached the smallest change Tell can make, it says so instead of giving a number. If it never found your limit, it says that.",
+        ]),
+        Section(title: "What Tell cannot know", paragraphs: [
+            "It tests you on this display, today. Frame times are the targets the display was asked for, not the light it made.",
+            "One test is one test. Tell never pools your tests into an average.",
+            "A motion you cannot tell apart here may still differ on another display, in another light, or at the end of a long day.",
+            "Reduce Motion does not stop the stimulus. The moving object is the thing under test, so it always plays. Everything around it stops animating.",
+        ]),
+    ]
+
+    static let keys: [(String, String)] = [
+        ("New test", "\u{2318}N"),
+        ("Begin the test", "\u{2318}\u{21A9}"),
+        ("Bench", "\u{2318}1"),
+        ("Logbook", "\u{2318}2"),
+        ("Play A, B or X", "A, B, Space"),
+        ("Answer A or B", "\u{2190}, \u{2192}"),
+        ("Step back one answer (Tell)", "\u{2318}Z"),
+        ("End the test", "\u{2318}.  or  Esc"),
+        ("Replay the reveal", "\u{2318}R"),
+        ("Run the test again", "\u{21E7}\u{2318}R"),
+        ("Make it harder, or run 24 rounds", "\u{2318}D"),
+        ("Copy the result", "\u{21E7}\u{2318}C"),
+        ("Save card", "\u{2318}S"),
+        ("Logbook: select a test", "\u{2191}, \u{2193}"),
+        ("Logbook: open, close", "\u{21A9}, Esc"),
+        ("Logbook: delete, undo", "\u{232B}, \u{2318}Z"),
+        ("Move between controls", "Tab"),
+        ("Press the focused control", "Space or \u{21A9}"),
+        ("Settings", "\u{2318},"),
+        ("Close the window", "\u{2318}W"),
+        ("Quit", "\u{2318}Q"),
+    ]
+
+    struct Format: Identifiable {
+        let title: String
+        let lines: [String]
+        let example: String
+        var id: String { title }
+    }
+
+    static let formats: [Format] = [
+        Format(
+            title: "SwiftUI",
+            lines: [
+                "Springs: .spring, .smooth, .snappy, .bouncy, .interpolatingSpring, .interactiveSpring.",
+                "Curves: .easeIn, .easeOut, .easeInOut, .linear, .timingCurve.",
+                "Every argument needs its label, as in response: 0.35. A leading \"Animation\" before the dot is fine.",
+            ],
+            example: ".spring(response: 0.35, dampingFraction: 0.8)"),
+        Format(
+            title: "CSS",
+            lines: [
+                "A transition or animation line, or just the timing: a cubic-bezier or one of ease, ease-in, ease-out, ease-in-out, linear, and a time in ms or s.",
+                "Stepped timing is refused, because it has no smooth motion to compare.",
+            ],
+            example: "cubic-bezier(0.4, 0, 0.2, 1) 300ms"),
+    ]
+}

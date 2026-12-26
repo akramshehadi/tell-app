@@ -41,10 +41,15 @@ public struct BenchDraft: Equatable, Codable, Sendable {
         return GapAnalysis.gap(parsedA.spec, parsedB.spec)
     }
 
+    /// An empty field is not a mistake: the Bench asks for it calmly instead of showing a parse error.
+    public static func isEmpty(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     public var readiness: Readiness {
+        if Self.isEmpty(aText) { return .blocked(reason: "Add an animation to A.") }
         guard case let .success(parsedA) = a else { return .blocked(reason: "Spec A cannot be read.") }
         switch mode {
         case .tell:
+            if Self.isEmpty(bText) { return .blocked(reason: "Add an animation to B.") }
             guard case let .success(parsedB) = b else { return .blocked(reason: "Spec B cannot be read.") }
             if Self.sameMotion(parsedA.spec, parsedB.spec) {
                 return .blocked(reason: "A and B are the same motion. There is nothing to tell apart.")

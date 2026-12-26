@@ -18,6 +18,8 @@ public struct PlateGeometry: Equatable, Sendable {
     }
 
     public let window: Double
+    /// Seconds between one exposure and the next. Zero when there are fewer than two.
+    public let exposureInterval: Double
     public let a: Track
     public let b: Track
     public let gap: Gap
@@ -29,6 +31,7 @@ public struct PlateGeometry: Equatable, Sendable {
         window = gap.window
         self.gap = gap
         let count = max(exposureCount, 0)
+        exposureInterval = count > 1 ? gap.window / Double(count - 1) : 0
         let times = count > 1 ? (0..<count).map { gap.window * Double($0) / Double(count - 1) } : Array(repeating: 0.0, count: count)
         func track(_ spec: MotionSpec) -> Track {
             Track(

@@ -127,3 +127,13 @@ Chosen: `stop-run-2`. The staged icon set is in `design/icon/appiconset/`. It st
 - If there is nothing to restore, the fields are empty and calm. An empty field shows a one-line prompt, never an error. Errors are for text that was typed and cannot be read.
 - The reveal plate gets a travel axis in points and a caption that says how far apart in time the exposures are. A time axis under a picture of positions was misleading.
 
+## D15. Layer 3 choices kept (2026-12-26)
+
+- Plain-letter and arrow keys (A, B, X, the arrows) are handled by a key monitor, not as menu key equivalents. A menu equivalent would steal the letters from the spec fields. The Test menu still lists the actions so they can be found.
+- Begin is Command-Return from the menu. Return alone still begins from a spec field.
+- The Limit footer is one line, `ROUND N · REVERSAL M OF 8`. Reversals are the real progress of a staircase. A round count alone would promise an end that is not known.
+- Undo is honest about what it can do. In a Tell test it steps back one answer. In a Limit test it is off, because undoing an answer would let the user steer the staircase. Deleting a Logbook entry can be undone and redone.
+- The empty Logbook is one grey line and one action. No illustration.
+- Exposures on the dark plate went from 0.28 to 0.62 opacity. They were not legible on the dark ground.
+- The Save panel opens in the data directory when one is given on the command line, so test runs stay inside the project. A normal launch uses the system default.
+- The computer-use tool refuses to press Save in a Save panel it cannot read the folder of. The panel was seen with the right name and folder, and the write itself is covered by the self-test. Pressing Save in the real panel goes in `NEEDS_HUMAN.md`.

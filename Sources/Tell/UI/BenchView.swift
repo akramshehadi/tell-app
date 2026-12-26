@@ -24,12 +24,12 @@ struct BenchView: View {
             if model.isFirstLaunch && !edited { hint(grid, layout) }
             SpecFieldView(
                 letter: "A", letterX: grid.x(1), fieldW: grid.w(5), lift: layout.lift, text: aBinding,
-                status: SpecStatus(analysis.a), focused: field == "A", focus: $focus, onFocusChange: { field = $0 ? "A" : (field == "A" ? nil : field) },
+                status: SpecStatus(analysis.a, text: model.draft.aText, prompt: prompt(for: "A")), focused: field == "A", focus: $focus, onFocusChange: { field = $0 ? "A" : (field == "A" ? nil : field) },
                 onReturn: begin, onPasteLines: { paste($0, into: .a) })
             if model.draft.mode == .tell {
                 SpecFieldView(
                     letter: "B", letterX: grid.x(7), fieldW: grid.w(5), lift: layout.lift, text: bBinding,
-                    status: SpecStatus(analysis.b), focused: field == "B", focus: $focus, onFocusChange: { field = $0 ? "B" : (field == "B" ? nil : field) },
+                    status: SpecStatus(analysis.b, text: model.draft.bText, prompt: prompt(for: "B")), focused: field == "B", focus: $focus, onFocusChange: { field = $0 ? "B" : (field == "B" ? nil : field) },
                     onReturn: begin, onPasteLines: { paste($0, into: .b) })
             } else {
                 limitDimension(grid, layout)
@@ -64,6 +64,10 @@ struct BenchView: View {
 
     private func begin() { if model.canBegin { model.begin() } }
 
+    private func prompt(for letter: String) -> String {
+        model.draft.mode == .limit ? "Paste the animation to test." : "Paste animation \(letter) from your code."
+    }
+
     private func hint(_ grid: Grid, _ layout: BenchLayout) -> some View {
         cap(
             "Paste two animations from your code, or start with this pair.", mono(11), size: 11, color: theme.mute,
@@ -77,7 +81,7 @@ struct BenchView: View {
         let size = min(120, (grid.pitch - 6) / 0.72)
         return Surface {
             cap(
-                "B", HN.f("Bold", size), size: size, color: theme.faint, x: grid.x(7), base: 186 - up, tracking: -2,
+                "B", HN.f("Bold", size), size: size, color: theme.mute, x: grid.x(7), base: 186 - up, tracking: -2,
                 lsb: bearing("B", "HelveticaNeue-Bold", size)).accessibilityHidden(true)
             label("Tell will change", theme, x: x, base: 107 - up)
             ForEach(Array([(LimitDimension.duration, "Duration", "how long"), (.bounce, "Bounce", "how springy")].enumerated()), id: \.offset) { index, item in
@@ -170,7 +174,7 @@ struct BenchView: View {
         return Surface {
             PlacedButton(
                 id: "begin", x: x, y: layout.beginY, w: w, h: h, enabled: enabled, label: "Begin",
-                hint: enabled ? "Starts the test." : (reason ?? ""), shortcut: .defaultAction, focus: $focus, action: begin
+                hint: enabled ? "Starts the test." : (reason ?? ""), focus: $focus, action: begin
             ) {
                 if enabled {
                     rect(0, 0, w, h, theme.accent)
@@ -178,10 +182,10 @@ struct BenchView: View {
                     frameRect(0, 0, w, h, theme.faint, 2)
                 }
                 cap(
-                    "Begin", HN.f("Bold", 30), size: 30, color: enabled ? theme.onAccent : theme.faint, x: 22, base: h / 2 + 6.5,
+                    "Begin", HN.f("Bold", 30), size: 30, color: enabled ? theme.onAccent : theme.mute, x: 22, base: h / 2 + 6.5,
                     tracking: -0.6)
                 cap(
-                    "RETURN  \u{21A9}", mono(11, .medium), size: 11, color: enabled ? theme.onAccent : theme.faint, x: 0,
+                    "RETURN  \u{21A9}", mono(11, .medium), size: 11, color: enabled ? theme.onAccent : theme.mute, x: 0,
                     base: h / 2 + 4.5, width: w - 22, trailing: true)
             }
             if let reason {

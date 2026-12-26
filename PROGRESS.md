@@ -24,7 +24,8 @@ Read this first after any restart. Continue from "Next", do not start over.
   - TellCore done (142 tests pass, run by me).
   - Engine layer done and committed as c78a453: model, stage, sounds, icon installed. `-TellSelfTest` run by me on the 160 Hz display: 4 rounds finished, 12 counted plays, 0 late frames in counted plays, logbook written.
   - Layer 2 screens done (Theme, Kit, chrome, Bench, Tell test, Reveal, plain Limit result, Logbook, Settings). Verified by me on 2026-12-26: build clean, 146 TellCore tests pass, `-TellSnapshot` writes 29 PNGs, `-TellSelfTest` finishes 4 rounds. In the real app I typed two springs, ran all 12 rounds, watched the reveal build, read the result (7 of 12, p = 0.387, "You were guessing."), copied the result text and saw the real icon in the Dock.
-  - Layer 3 (`docs/SCREENS3_SPEC.md`: Limit, Logbook, Settings, Help, Save Card, menus, accessibility) plus open issues 3, 4, 5, 7 in `ISSUES.md`: being built by an agent.
+  - Layer 3 done (Limit test and result, Logbook, Save Card, Settings, Help, About, menus, accessibility pass, issues 3, 4, 5, 7). Verified by me on 2026-12-26: build clean with no warnings, 172 TellCore tests pass, `-TellSnapshot` writes 49 PNGs. In the real app I saw: empty Bench with calm prompts, Examples menu loading a pair, Limit layout, a Limit test starting from Test > Begin, End Test confirmation, Logbook list, open entry with reveal, Delete and Undo Delete Entry, Save Card panel (name and folder right, Save not pressed, see NEEDS_HUMAN 5), Help and Settings windows, About panel, the last pair restored after quit and relaunch.
+- Phase 4 (test, fix, polish) is next. Open issues 11, 12, 13 in `ISSUES.md`.
 
 ## How to build and test
 
@@ -34,10 +35,9 @@ Read this first after any restart. Continue from "Next", do not start over.
 
 ## Next
 
-1. Done.
-2. When the layer 3 agent reports: build, test, snapshot, self-test, drive the real app (Limit test, Logbook, menus, Help, Save Card into `scratch/`), commit.
-3. Phase 4: `ISSUES.md`, at least 5 full test, fix and polish rounds.
-4. Deliver: clean-checkout build, README, NEEDS_HUMAN.md, final screenshots.
+1. Phase 4 round 1: real mouse and keyboard input (full-screen control tools), finish a Limit session by hand, light mode in the real app, resize and full screen, measure late-frame rate over a large sample (issue 1), idle CPU and memory, fix issues 11, 12, 13, two fresh-eyes reviews. Log everything in `ISSUES.md`.
+2. Rounds 2 to 5, each a full pass, until one round finds no functional bug and no embarrassing visual flaw.
+3. Deliver: clean-checkout build, README, NEEDS_HUMAN.md, final screenshots of the real app.
 
 ## Known issues
 

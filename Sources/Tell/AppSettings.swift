@@ -1,4 +1,5 @@
 import Foundation
+import TellCore
 
 struct AppSettings: Codable, Equatable {
     var rounds = 12
@@ -6,6 +7,8 @@ struct AppSettings: Codable, Equatable {
     var discardLatePlays = true
     var windowFrame: String?
     var hasLaunchedBefore = false
+    /// The Bench as it was left: both specs, what moves and the kind of test. Nil until it has been saved once.
+    var draft: BenchDraft?
 
     init() {}
 
@@ -19,6 +22,7 @@ struct AppSettings: Codable, Equatable {
         discardLatePlays = try c.decodeIfPresent(Bool.self, forKey: .discardLatePlays) ?? defaults.discardLatePlays
         windowFrame = try c.decodeIfPresent(String.self, forKey: .windowFrame)
         hasLaunchedBefore = try c.decodeIfPresent(Bool.self, forKey: .hasLaunchedBefore) ?? defaults.hasLaunchedBefore
+        draft = try? c.decodeIfPresent(BenchDraft.self, forKey: .draft)
     }
 }
 

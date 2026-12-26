@@ -20,9 +20,8 @@ struct SpecTextField: NSViewRepresentable {
         field.focusRingType = .none
         field.font = nsMono(14, .medium)
         field.textColor = Self.inkColor
-        field.lineBreakMode = .byClipping
         field.usesSingleLineMode = true
-        field.cell?.isScrollable = true
+        field.showsTruncation(true)
         field.delegate = context.coordinator
         field.onFocusChange = { context.coordinator.parent.onFocusChange($0) }
         field.onPasteLines = { context.coordinator.parent.onPasteLines($0) }
@@ -72,10 +71,23 @@ final class SpecNSTextField: NSTextField {
     override func becomeFirstResponder() -> Bool {
         let accepted = super.becomeFirstResponder()
         if accepted {
+            showsTruncation(false)
             onFocusChange?(true)
             (currentEditor() as? NSTextView)?.insertionPointColor = NSColor(hex: 0xE03A1E)
         }
         return accepted
+    }
+
+    override func textDidEndEditing(_ notification: Notification) {
+        super.textDidEndEditing(notification)
+        showsTruncation(true)
+    }
+
+    /// At rest a long spec ends in an ellipsis in the middle, so both its start and its end show. While it is
+    /// edited it scrolls with the insertion point instead.
+    func showsTruncation(_ truncating: Bool) {
+        cell?.isScrollable = !truncating
+        lineBreakMode = truncating ? .byTruncatingMiddle : .byClipping
     }
 
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 20) }

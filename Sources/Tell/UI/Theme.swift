@@ -31,23 +31,42 @@ struct Theme {
     let bg: Color
     let ink: Color
     let isDark: Bool
+    let increasedContrast: Bool
 
     /// Vermilion marks the unknown or the finding: X, the verdict's full stop, the gap bracket, a focused field.
-    /// Begin is the one vermilion block.
-    let accent = Color(hex: 0xE03A1E)
-    let onAccent = Color(hex: 0xFBFAF7)
+    /// Begin is the one vermilion block. Each appearance has its own value so that vermilion text reaches 4.5:1
+    /// on its paper, and `onAccent` is the text on the Begin block, also at 4.5:1.
+    let accent: Color
+    let onAccent: Color
     /// A and B, on result screens only.
-    let amber = Color(hex: 0xBE8200)
-    let blue = Color(hex: 0x3B7BE0)
+    let amber: Color
+    let blue: Color
 
-    var mute: Color { ink.opacity(0.60) }
-    var faint: Color { ink.opacity(0.38) }
-    var hair: Color { ink.opacity(0.14) }
-    var band: Color { ink.opacity(0.04) }
+    /// Grey text and strokes are ink at a level. Increase Contrast lifts every one of them to at least 60%.
+    /// `faint` is for marks that carry no text, at 3:1 or better. Anything that is read uses `mute`, at 4.5:1.
+    var mute: Color { ink.opacity(increasedContrast ? 0.78 : 0.60) }
+    var faint: Color { ink.opacity(increasedContrast ? 0.60 : 0.50) }
+    var hair: Color { ink.opacity(increasedContrast ? 0.60 : 0.14) }
+    var band: Color { ink.opacity(increasedContrast ? 0.08 : 0.04) }
     var onInk: Color { bg }
 
-    static let light = Theme(bg: Color(hex: 0xFBFAF7), ink: Color(hex: 0x111111), isDark: false)
-    static let dark = Theme(bg: Color(hex: 0x111111), ink: Color(hex: 0xF2F0EA), isDark: true)
+    init(dark: Bool, increasedContrast: Bool = false) {
+        isDark = dark
+        self.increasedContrast = increasedContrast
+        bg = Color(hex: dark ? 0x111111 : 0xFBFAF7)
+        ink = Color(hex: dark ? 0xF2F0EA : 0x111111)
+        accent = Color(hex: dark ? 0xE8503A : 0xD03419)
+        onAccent = Color(hex: dark ? 0x111111 : 0xFBFAF7)
+        amber = Color(hex: dark ? 0xBE8200 : 0x9A6A00)
+        blue = Color(hex: dark ? 0x3B7BE0 : 0x2E68CC)
+    }
+
+    static let light = Theme(dark: false)
+    static let dark = Theme(dark: true)
+
+    static func resolved(dark: Bool, increasedContrast: Bool) -> Theme {
+        Theme(dark: dark, increasedContrast: increasedContrast)
+    }
 
     static let keycapRadius: CGFloat = 3
     static let objectRadius: CGFloat = 4

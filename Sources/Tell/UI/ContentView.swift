@@ -6,13 +6,14 @@ import TellCore
 struct ContentView: View {
     @Bindable var model: AppModel
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var headerFocus: String?
 
     static let bannerHeight: CGFloat = 32
 
     var body: some View {
-        let theme = colorScheme == .dark ? Theme.dark : Theme.light
+        let theme = Theme.resolved(dark: colorScheme == .dark, increasedContrast: contrast == .increased)
         GeometryReader { proxy in
             let page = Page(size: proxy.size)
             let shift = model.banner == nil ? 0 : Self.bannerHeight
@@ -37,6 +38,7 @@ struct ContentView: View {
         .ignoresSafeArea()
         .background(WindowChrome(title: windowTitle))
         .onAppear { model.syncStage() }
+        .onChange(of: model.draft) { model.scheduleDraftSave() }
     }
 
     @ViewBuilder private var screen: some View {
