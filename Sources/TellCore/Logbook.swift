@@ -11,8 +11,20 @@ public struct LogEntry: Identifiable, Equatable, Codable, Sendable {
     public let kind: Kind
     public let stimulus: String                 // "slide", "sheet", "scale"
     public let refreshRate: Double
+    /// The stage travel in points when the test began. Missing in entries kept before it was recorded.
+    public let travelPoints: Double?
 
-    public init(id: UUID = UUID(), date: Date = Date(), kind: Kind, stimulus: String, refreshRate: Double) {
+    /// What the stage travelled before the travel was recorded.
+    public static let defaultTravel = 800.0
+
+    /// Every gap in points and in percent of the travel is worked out against this, so a window of another
+    /// width never changes a kept result.
+    public var travel: Double { travelPoints ?? Self.defaultTravel }
+
+    public init(
+        id: UUID = UUID(), date: Date = Date(), kind: Kind, stimulus: String, refreshRate: Double, travelPoints: Double? = nil
+    ) {
+        self.travelPoints = travelPoints
         self.id = id
         self.date = date
         self.kind = kind

@@ -10,6 +10,8 @@ struct RevealContent: View {
     let a: MotionSpec, b: MotionSpec
     let aText: String, bText: String
     let result: TellResult
+    /// The stage travel the test was played on, in points; every gap in points is read against it.
+    let travel: Double
     let plate: PlateGeometry
     let axis: PlateAxis
     let layout: RevealLayout
@@ -25,20 +27,23 @@ struct RevealContent: View {
         Surface {
             headline.view(theme: theme, layout: layout, x: grid.x(1)).opacity(verdict)
             FigureTable(figures: figures, y: layout.tableY, height: layout.tableHeight).opacity(verdict)
-            RevealPlate(a: a, b: b, plate: plate, axis: axis, layout: layout, clock: clock, phase: phase)
+            RevealPlate(a: a, b: b, travel: travel, plate: plate, axis: axis, layout: layout, clock: clock, phase: phase)
             if showsSpecs { specsLine.opacity(ease(phase, clock.specsAt, clock.specsAt + 0.12)) }
             roundsBlock
         }
     }
 
     private var figures: [Figure] {
-        let points = result.gap.maxDifference * Double(axis.travel)
+        let luck = Stats.luckPercent(result.pValue)
+        let under = luck.hasPrefix("under ")
         return [
             Figure(label: "Rounds", value: "\(result.rounds)", column: 1, span: 2),
             Figure(label: "Correct", value: "\(result.correct)", column: 3, span: 2),
-            Figure(label: "P-value", value: Stats.formatP(result.pValue), column: 5, span: 2),
-            Figure(label: "Largest gap", value: points < 1 ? "<1" : "\(Int(points.rounded()))", unit: " pt", column: 7, span: 3),
-            Figure(label: "At", value: "\(Int((result.gap.time * 1000).rounded()))", unit: " ms", column: 10, span: 3),
+            Figure(
+                label: "By luck alone", value: under ? String(luck.dropFirst(6)) : luck, prefix: under ? "under" : "",
+                column: 5, span: 3),
+            Figure(label: "Largest gap", value: ResultText.gapPoints(result.gap, travel: travel), unit: " pt", column: 8, span: 3),
+            Figure(label: "At", value: "\(Int((result.gap.time * 1000).rounded()))", unit: " ms", column: 11, span: 2),
         ]
     }
 
@@ -75,7 +80,7 @@ struct RevealContent: View {
                 let shown = phase >= clock.strokesAt + Double(index) * RevealClock.strokeInterval
                 let right = outcomes[index]
                 let h = right ? layout.tallHeight : layout.shortHeight
-                rect(grid.x(index + 1), layout.strokeBottom - h, 4, h, right ? theme.ink : theme.accent)
+                rect(grid.x(index + 1), layout.strokeBottom - h, 4, h, theme.ink)
                     .opacity(shown ? 1 : 0)
             }
         }

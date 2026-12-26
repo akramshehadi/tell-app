@@ -5,6 +5,10 @@ import TellCore
 struct Headline {
     let verdict: Verdict
     let width: CGFloat
+    let rounds: Int
+
+    /// The sentence after the headline when the verdict alone leaves a question open.
+    var note: String? { ResultText.verdictNote(verdict, rounds: rounds) }
 
     var text: String {
         switch verdict {
@@ -26,10 +30,17 @@ struct Headline {
     func view(theme: Theme, layout: RevealLayout, x: CGFloat) -> some View {
         let size = layout.headlineSize
         let line = Text("\(Text(text).foregroundColor(theme.ink))\(Text(".").foregroundColor(theme.accent))")
-        return cap(
-            line.font(HN.f("Bold", size)).tracking(Self.trackingPerPoint * size), size: size, x: x,
-            base: layout.headlineBase, lsb: bearing(String(text.prefix(1)), Self.postScript, size))
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityLabel(text + ".")
+        return Surface {
+            cap(
+                line.font(HN.f("Bold", size)).tracking(Self.trackingPerPoint * size), size: size, x: x,
+                base: layout.headlineBase, lsb: bearing(String(text.prefix(1)), Self.postScript, size))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityLabel(text + ".")
+            if let note {
+                cap(
+                    note, HN.f("Regular", layout.noteSize), size: layout.noteSize, color: theme.ink.opacity(0.75), x: x,
+                    base: layout.noteBase)
+            }
+        }
     }
 }

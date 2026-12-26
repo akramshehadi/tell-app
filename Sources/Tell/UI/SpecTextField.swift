@@ -20,7 +20,9 @@ struct SpecTextField: NSViewRepresentable {
         field.focusRingType = .none
         field.font = nsMono(14, .medium)
         field.textColor = Self.inkColor
-        field.usesSingleLineMode = true
+        field.usesSingleLineMode = false
+        field.cell?.wraps = true
+        field.maximumNumberOfLines = 2
         field.showsTruncation(true)
         field.delegate = context.coordinator
         field.onFocusChange = { context.coordinator.parent.onFocusChange($0) }
@@ -83,14 +85,26 @@ final class SpecNSTextField: NSTextField {
         showsTruncation(true)
     }
 
-    /// At rest a long spec ends in an ellipsis in the middle, so both its start and its end show. While it is
-    /// edited it scrolls with the insertion point instead.
+    /// A long spec wraps onto a second line and is never cut in the middle. Only a spec too long even for two
+    /// lines loses its tail at rest; while it is edited every line stays reachable.
     func showsTruncation(_ truncating: Bool) {
-        cell?.isScrollable = !truncating
-        lineBreakMode = truncating ? .byTruncatingMiddle : .byClipping
+        lineBreakMode = truncating ? .byTruncatingTail : .byWordWrapping
+        // Setting a break mode resets wrapping, so wrapping is asked for after it.
+        cell?.wraps = true
+        cell?.isScrollable = false
     }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 20) }
+    /// Whether `text` needs a second line at this width, asked of the same cell that draws it.
+    static func needsSecondLine(_ text: String, width: CGFloat) -> Bool {
+        let cell = NSTextFieldCell(textCell: text)
+        cell.font = nsMono(14, .medium)
+        cell.wraps = true
+        cell.isScrollable = false
+        cell.lineBreakMode = .byWordWrapping
+        return cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: 10_000)).height > 24
+    }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric) }
 }
 
 private final class SpecTextFieldCell: NSTextFieldCell {

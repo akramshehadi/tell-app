@@ -23,6 +23,11 @@ enum SelfTestProbes {
         return (NSApp.mainMenu?.items ?? []).map(describe)
     }
 
+    /// The titles of the menus a person can see in the menu bar.
+    static func visibleMenuTitles() -> [String] {
+        (NSApp.mainMenu?.items ?? []).filter { !$0.isHidden }.map(\.title)
+    }
+
     // MARK: Contrast
 
     private static func rgb(_ color: Color) -> (Double, Double, Double) {

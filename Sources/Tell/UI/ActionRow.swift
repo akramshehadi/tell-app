@@ -9,6 +9,8 @@ struct ActionItem: Identifiable {
     /// Shown under the row and read as the hint while the action is disabled.
     var reason: String?
     let hint: String
+    /// A grey line under the title that says what the action does to the test.
+    var caption: String?
     let action: () -> Void
 }
 
@@ -47,10 +49,15 @@ struct ActionRow: View {
                     hint: item.reason ?? item.hint, mark: .underline, focus: focus,
                     action: item.action
                 ) {
+                    let middle = (height - 1) / 2
+                    let captioned = item.caption != nil
                     cap(
                         item.title, HN.f("Medium", 15), size: 15, color: item.enabled ? theme.ink : theme.mute, x: 12,
-                        base: (height - 1) / 2 + 5.5)
-                    shortcutHint(item.keys, theme, x: 12, base: (height - 1) / 2 + 4, width: w)
+                        base: captioned ? middle - 3 : middle + 5.5)
+                    if let caption = item.caption {
+                        cap(caption, mono(10.5), size: 10.5, color: theme.mute, x: 12, base: middle + 14)
+                    }
+                    shortcutHint(item.keys, theme, x: 12, base: captioned ? middle - 4.5 : middle + 4, width: w)
                 }
             }
             if let reason = items.first(where: { !$0.enabled })?.reason, live {

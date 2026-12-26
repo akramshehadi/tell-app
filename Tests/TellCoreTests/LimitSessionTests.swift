@@ -158,11 +158,12 @@ final class LimitSessionTests: XCTestCase {
         XCTAssertNil(session.result)
     }
 
-    func testAlwaysCorrectPinsAtTheFloorAfterFortyTrials() throws {
+    func testAlwaysCorrectStopsAtTheFloorAfterEightRightAnswersThere() throws {
         var (session, rng) = try make(.duration)
         run(&session, &rng) { _ in true }
         let result = try XCTUnwrap(session.result)
-        XCTAssertEqual(result.trials, 40)
+        XCTAssertEqual(result.trials, 22 + LimitSession.floorRun, "22 answers walk 0.40 down to the floor, then 8 more there")
+        XCTAssertEqual(session.trials.suffix(LimitSession.floorRun).map(\.delta), Array(repeating: 0.005, count: 8))
         XCTAssertEqual(result.reversals, 0)
         XCTAssertEqual(result.threshold, 0.005, accuracy: 1e-12)
         XCTAssertTrue(result.hitFloor)
@@ -170,15 +171,35 @@ final class LimitSessionTests: XCTestCase {
         XCTAssertEqual(session.trials.map(\.delta).min() ?? 0, 0.005, accuracy: 1e-12)
     }
 
-    func testAlwaysWrongPinsAtTheCeiling() throws {
+    func testAlwaysWrongStopsAtTheCeilingAfterFiveWrongAnswersThere() throws {
         var (session, rng) = try make(.duration)
         run(&session, &rng) { _ in false }
         let result = try XCTUnwrap(session.result)
-        XCTAssertEqual(result.trials, 40)
+        XCTAssertEqual(result.trials, 3 + LimitSession.ceilingRun, "0.40, 0.60 and 0.90 climb to the ceiling, then 5 wrong there")
         XCTAssertEqual(result.threshold, 1.0, accuracy: 1e-12)
         XCTAssertTrue(result.hitCeiling)
         XCTAssertFalse(result.hitFloor)
         XCTAssertLessThanOrEqual(session.trials.map(\.delta).max() ?? 0, 1.0)
+    }
+
+    func testAFewRightAnswersAtTheFloorDoNotEndTheTest() throws {
+        var (session, rng) = try make(.duration)
+        // 22 right answers reach the floor; 7 more there is one short of the stop.
+        run(&session, &rng, until: 22 + LimitSession.floorRun - 1) { _ in true }
+        XCTAssertFalse(session.isFinished)
+        // A wrong answer at the floor lifts the change off the floor and the count with it.
+        run(&session, &rng, until: 1) { _ in false }
+        XCTAssertFalse(session.isFinished)
+        XCTAssertGreaterThan(session.current?.delta ?? 0, 0.005)
+    }
+
+    func testAMissedWrongRunAtTheCeilingDoesNotEndTheTest() throws {
+        var (session, rng) = try make(.duration)
+        run(&session, &rng, until: 3 + LimitSession.ceilingRun - 1) { _ in false }
+        XCTAssertFalse(session.isFinished)
+        run(&session, &rng, until: 1) { _ in true }
+        run(&session, &rng, until: 1) { _ in false }
+        XCTAssertFalse(session.isFinished)
     }
 
     func testBounceCeilingKeepsDampingRatioAtOrAboveFivePercent() throws {
@@ -186,6 +207,7 @@ final class LimitSessionTests: XCTestCase {
         run(&session, &rng) { _ in false }
         let result = try XCTUnwrap(session.result)
         XCTAssertTrue(result.hitCeiling)
+        XCTAssertLessThan(result.trials, LimitSession.maxTrials)
         XCTAssertEqual(result.threshold, 0.75, accuracy: 1e-12, "0.8 - 0.05")
         for trial in session.trials {
             let (first, second) = session.specs(for: trial)

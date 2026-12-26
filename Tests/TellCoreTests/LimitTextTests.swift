@@ -14,39 +14,67 @@ final class LimitTextTests: XCTestCase {
     func testDurationSentencesComeFromTheResult() {
         let summary = LimitText.summary(result(0.089), reference: curve)
         XCTAssertEqual(summary.outcome, .measured)
-        XCTAssertEqual(summary.headline, "You can feel 9%")
-        XCTAssertEqual(summary.detail, "A 9% change in duration. At 350 ms that is 31 ms.")
+        XCTAssertEqual(summary.headline, "You can feel 8.9%")
+        XCTAssertEqual(summary.detail, "An 8.9% change in duration. At 350 ms that is 31 ms.")
         XCTAssertEqual(summary.thresholdCell, "8.9 %")
         XCTAssertEqual(summary.millisecondsCell, "31 ms")
         XCTAssertEqual(summary.thresholdLabel, "8.9%")
     }
 
-    func testSmallThresholdsKeepADecimalSoTheyNeverReadAsZero() {
+    func testPercentKeepsOneDecimalBelowTenAndNoneFromTen() {
         XCTAssertEqual(LimitText.percentText(0.007), "0.7%")
-        XCTAssertEqual(LimitText.percentText(0.0996), "10%")
+        XCTAssertEqual(LimitText.percentText(0.089), "8.9%")
+        XCTAssertEqual(LimitText.percentText(0.0996), "10%", "9.96 rounds to 10.0, which is shown whole")
+        XCTAssertEqual(LimitText.percentText(0.109), "11%")
         XCTAssertEqual(LimitText.percentText(1.0), "100%")
     }
 
-    func testFloorSaysTheTestRanOutOfRoomNotThatThereIsNoLimit() {
+    func testHeadlineAndTableAgreeOnTheNumber() {
+        let summary = LimitText.summary(result(0.109), reference: curve)
+        XCTAssertEqual(summary.headline, "You can feel 11%")
+        XCTAssertEqual(summary.thresholdValue, "11")
+        XCTAssertEqual(summary.thresholdCell, "11 %")
+        XCTAssertEqual(summary.thresholdLabel, "11%")
+        XCTAssertEqual(summary.detail, "An 11% change in duration. At 350 ms that is 38 ms.")
+    }
+
+    func testArticleIsAnBeforeEightElevenEighteenAndEighties() {
+        for text in ["8%", "8.4%", "11%", "18%", "80%", "85%", "89%"] {
+            XCTAssertEqual(LimitText.article(before: text), "An", text)
+        }
+        for text in ["0.8%", "1.2%", "7%", "9%", "10%", "12%", "19%", "21%", "79%", "90%", "100%"] {
+            XCTAssertEqual(LimitText.article(before: text), "A", text)
+        }
+    }
+
+    func testFloorSaysEveryChangeWasFeltAndGivesTheMilliseconds() {
         let summary = LimitText.summary(result(0.005, floor: true), reference: curve)
         XCTAssertEqual(summary.outcome, .floor)
         XCTAssertEqual(summary.headline, "Below 0.5%")
-        XCTAssertEqual(summary.detail, "You reached the floor of this test. You were still telling them apart at 0.5%.")
+        XCTAssertEqual(summary.detail, "You felt every change this test can make. At 350 ms, 0.5% is 2 ms.")
         XCTAssertNil(summary.millisecondsCell)
     }
 
-    func testCeilingFindsNoLimit() {
+    func testFloorOnBounceGivesTheDamping() {
+        let summary = LimitText.summary(result(0.005, .bounce, floor: true), reference: spring)
+        XCTAssertEqual(summary.detail, "You felt every change this test can make. At damping 0.80, 0.5% is 0.005.")
+    }
+
+    func testCeilingIsNotFeltEvenAtTheLargestChange() {
         let summary = LimitText.summary(result(1.0, ceiling: true), reference: curve)
         XCTAssertEqual(summary.outcome, .ceiling)
-        XCTAssertEqual(summary.headline, "No limit found")
+        XCTAssertEqual(summary.headline, "Not felt, even at 100%")
         XCTAssertEqual(summary.detail, "This test could not find your limit.")
         XCTAssertNil(summary.millisecondsCell)
+        let bounce = LimitText.summary(result(0.75, .bounce, ceiling: true), reference: spring)
+        XCTAssertEqual(bounce.headline, "Not felt, even at 75%")
     }
 
     func testBounceHasNoMillisecondsAndNamesTheDampingItCameFrom() {
         let summary = LimitText.summary(result(0.12, .bounce), reference: spring)
         XCTAssertEqual(summary.headline, "You can feel 12%")
         XCTAssertEqual(summary.detail, "A 12% change in bounce. Damping 0.80 against 0.68.")
+        XCTAssertEqual(LimitText.summary(result(0.18, .bounce), reference: spring).detail, "An 18% change in bounce. Damping 0.80 against 0.62.")
         XCTAssertNil(summary.millisecondsCell)
     }
 
@@ -99,11 +127,17 @@ final class LimitTextTests: XCTestCase {
         XCTAssertEqual(
             text,
             "Staircase of 4 rounds. It started at 40% and ended at 20%. It turned around at rounds 3, 4. Threshold 8.9%.")
+        let ceiling = LimitResult(
+            threshold: 1, dimension: .duration, trials: 3, reversals: 0, hitCeiling: true, hitFloor: false,
+            deltas: [0.4, 0.6, 1.0])
+        XCTAssertTrue(
+            LimitText.staircaseDescription(ceiling, summary: LimitText.summary(ceiling, reference: curve))
+                .hasSuffix("Not felt, even at 100%."))
     }
 
     func testStaircaseDescriptionAdmitsMissingHistory() {
         let old = result(0.089)
         let text = LimitText.staircaseDescription(old, summary: LimitText.summary(old, reference: curve))
-        XCTAssertEqual(text, "Staircase. The steps were not kept for this test. You can feel 9%.")
+        XCTAssertEqual(text, "Staircase. The steps were not kept for this test. You can feel 8.9%.")
     }
 }

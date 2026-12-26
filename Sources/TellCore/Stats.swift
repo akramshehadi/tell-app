@@ -30,6 +30,15 @@ public enum Stats {
     }
 }
 
+extension Stats {
+    /// The p-value as the chance of doing this well by luck alone: `0.3%`, `39%`, `under 0.1%`.
+    public static func luckPercent(_ p: Double) -> String {
+        let percent = (p.isFinite ? min(max(p, 0), 1) : 1) * 100
+        if percent < 0.1 { return "under 0.1%" }
+        return Format.percent(percent)
+    }
+}
+
 public enum Verdict: String, Codable, Sendable {
     case canTell, tooClose, guessing
 

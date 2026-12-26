@@ -5,6 +5,8 @@ import TellCore
 
 enum PlayOutcome: Equatable {
     case finished(clean: Bool, frames: Int, worstGap: Double)
+    /// Replaced by another play. `settled` says whether the motion had come to rest before it was cut.
+    case cut(settled: Bool, clean: Bool)
     case cancelled
 }
 
@@ -23,7 +25,7 @@ final class StageController {
 
     @ObservationIgnored var stimulus: StimulusKind = .slide { didSet { view?.configurationChanged() } }
     @ObservationIgnored var objectColor: NSColor = .controlAccentColor { didSet { view?.configurationChanged() } }
-    @ObservationIgnored var objectCornerRadius: CGFloat = 14 { didSet { view?.configurationChanged() } }
+    @ObservationIgnored var objectCornerRadius: CGFloat = 0 { didSet { view?.configurationChanged() } }
     @ObservationIgnored var objectSize: CGFloat = 96 { didSet { view?.configurationChanged() } }
     @ObservationIgnored var accessibilityState = "Idle"
 
@@ -94,6 +96,7 @@ final class StageNSView: NSView {
         let completion: (PlayOutcome) -> Void
         let motionEnd: Double
         var start: Double?
+        var elapsed = 0.0
         var log = FrameLog(expectedInterval: .greatestFiniteMagnitude)
         var warmUp = WarmUp()
     }
@@ -251,7 +254,10 @@ final class StageNSView: NSView {
     // MARK: Playing
 
     fileprivate func play(_ spec: MotionSpec, completion: @escaping (PlayOutcome) -> Void) {
-        abort(with: .cancelled, keepPlayingFlag: true)
+        if let running = active {
+            let settled = running.elapsed >= running.spec.settlingDuration
+            abort(with: .cut(settled: settled, clean: running.log.isClean), keepPlayingFlag: true)
+        }
         guard window != nil else {
             controller?.publish(isPlaying: false)
             return completion(.cancelled)
@@ -287,6 +293,7 @@ final class StageNSView: NSView {
             }
         }
         let t = now - (play.start ?? now)
+        play.elapsed = t
         let fadeOutEnd = play.motionEnd + Self.fade
         if t < play.motionEnd {
             play.log.record(timestamp: now)

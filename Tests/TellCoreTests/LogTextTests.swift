@@ -51,7 +51,7 @@ final class LogTextTests: XCTestCase {
         XCTAssertEqual(
             row, LogText.Row(
                 date: "26 Dec 2026, 14:05", result: "You can tell.", specA: "ease-out 300ms", specB: "ease-out 350ms",
-                count: "11 of 12", p: "0.003"))
+                count: "11 of 12", luck: "0.3%"))
     }
 
     func testLimitRowsForMeasuredFloorAndCeiling() {
@@ -59,15 +59,28 @@ final class LogTextTests: XCTestCase {
             LogText.row(for: limitEntry(result, at: date(26, 14, 5)), now: date(30, 0, 0), calendar: calendar)
         }
         let measured = row(LimitResult(threshold: 0.089, dimension: .duration, trials: 20, reversals: 8, hitCeiling: false, hitFloor: false))
-        XCTAssertEqual(measured.result, "9% duration")
+        XCTAssertEqual(measured.result, "8.9% duration")
         XCTAssertEqual(measured.specA, ".snappy")
         XCTAssertEqual(measured.specB, "Duration")
         XCTAssertEqual(measured.count, "20 rounds")
         let floor = row(LimitResult(threshold: 0.005, dimension: .bounce, trials: 24, reversals: 3, hitCeiling: false, hitFloor: true))
         XCTAssertEqual(floor.result, "< 0.5% bounce")
         XCTAssertEqual(floor.specB, "Bounce")
+        XCTAssertEqual(floor.luck, "")
         let ceiling = row(LimitResult(threshold: 1, dimension: .duration, trials: 12, reversals: 0, hitCeiling: true, hitFloor: false))
-        XCTAssertEqual(ceiling.result, "No limit found")
+        XCTAssertEqual(ceiling.result, "Not felt, even at 100%")
+    }
+
+    func testLuckIsAPercentageWithOnePrecisionAndAFloor() {
+        XCTAssertEqual(Stats.luckPercent(0.003), "0.3%")
+        XCTAssertEqual(Stats.luckPercent(0.39), "39%")
+        XCTAssertEqual(Stats.luckPercent(0.073), "7.3%")
+        XCTAssertEqual(Stats.luckPercent(0.0999), "10%")
+        XCTAssertEqual(Stats.luckPercent(0.0002441), "under 0.1%")
+        XCTAssertEqual(Stats.luckPercent(0.0009), "under 0.1%")
+        XCTAssertEqual(Stats.luckPercent(0.001), "0.1%")
+        XCTAssertEqual(Stats.luckPercent(1), "100%")
+        XCTAssertEqual(Stats.luckPercent(.nan), "100%")
     }
 
     func testCardFileNameFollowsTheHeadlineAndTheDate() {
@@ -77,6 +90,6 @@ final class LogTextTests: XCTestCase {
         let limit = limitEntry(
             LimitResult(threshold: 0.089, dimension: .duration, trials: 20, reversals: 8, hitCeiling: false, hitFloor: false),
             at: date(26, 8, 0))
-        XCTAssertEqual(LogText.cardFileName(for: limit, calendar: calendar), "Tell, You can feel 9%, 2026-12-26.png")
+        XCTAssertEqual(LogText.cardFileName(for: limit, calendar: calendar), "Tell, You can feel 8.9%, 2026-12-26.png")
     }
 }

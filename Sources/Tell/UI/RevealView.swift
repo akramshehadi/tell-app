@@ -29,8 +29,8 @@ struct RevealView: View {
         let axis = PlateAxis(page: page)
         let plate = cache.plate(id: entry.id, a: a, b: b, travel: axis.travel)
         let clock = RevealClock(window: plate.window, rounds: result.rounds)
-        let headline = Headline(verdict: result.verdict, width: page.grid.content)
-        let layout = RevealLayout(page: page, headlineFit: headline.fittingSize)
+        let headline = Headline(verdict: result.verdict, width: page.grid.content, rounds: result.rounds)
+        let layout = RevealLayout(page: page, headlineFit: headline.fittingSize, hasNote: headline.note != nil)
         TimelineView(.animation(paused: finished || frozenPhase != nil)) { context in
             let phase = frozenPhase ?? (finished ? .infinity : context.date.timeIntervalSince(start))
             reveal(phase: phase, clock: clock, layout: layout, plate: plate, axis: axis, headline: headline)
@@ -49,7 +49,7 @@ struct RevealView: View {
     ) -> some View {
         Surface {
             RevealContent(
-                a: a, b: b, aText: aText, bText: bText, result: result, plate: plate, axis: axis, layout: layout, clock: clock,
+                a: a, b: b, aText: aText, bText: bText, result: result, travel: entry.travel, plate: plate, axis: axis, layout: layout, clock: clock,
                 headline: headline, phase: phase)
             ActionRow(
                 items: actions, y: layout.actionsY, height: layout.actionsHeight, live: phase >= clock.specsAt,
@@ -79,7 +79,7 @@ struct RevealView: View {
             items.append(ActionItem(
                 id: "harder", title: "Make it harder", keys: "\u{2318}D", enabled: possible,
                 reason: possible ? nil : "These are already as close as Tell can make them.",
-                hint: "Moves B halfway toward A on the Bench.", action: model.makeHarder))
+                hint: "Moves B halfway toward A on the Bench.", caption: "halves the difference", action: model.makeHarder))
         case .tooClose:
             items.append(ActionItem(
                 id: "run24", title: "Run 24 rounds", keys: "\u{2318}D",

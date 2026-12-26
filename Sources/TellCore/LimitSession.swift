@@ -67,12 +67,17 @@ public struct LimitResult: Equatable, Codable, Sendable {
 /// Two-down one-up staircase, which converges on 70.7% correct.
 public struct LimitSession: Equatable, Codable, Sendable {
     private enum Direction: String, Codable { case down, up }
+    private enum Bound: String, Codable { case floor, ceiling }
 
     private static let floorDelta = 0.005
     private static let minimumDampingRatio = 0.05
     public static let maxReversals = 8
     public static let maxTrials = 40
     private static let pinnedWindow = 6
+    /// Right answers in a row at the smallest change this test can make, after which it stops: the person feels everything it can show.
+    public static let floorRun = 8
+    /// Wrong answers in a row at the largest change, after which it stops: nothing it can show is felt.
+    public static let ceilingRun = 5
 
     public let reference: MotionSpec
     public let dimension: LimitDimension
@@ -82,6 +87,9 @@ public struct LimitSession: Equatable, Codable, Sendable {
     private var lastDirection: Direction?
     private var reversalDeltas: [Double] = []
     private var reversalRounds: [Int] = []
+    private var rightAtFloor = 0
+    private var wrongAtCeiling = 0
+    private var stoppedAt: Bound?
 
     public init(reference: MotionSpec, dimension: LimitDimension, using rng: inout some RandomNumberGenerator) throws {
         self.reference = reference
@@ -153,7 +161,14 @@ public struct LimitSession: Equatable, Codable, Sendable {
             next = min(max(next, Self.floorDelta), ceiling)
         }
 
+        rightAtFloor = trial.isCorrect == true && trial.delta <= Self.floorDelta * (1 + 1e-9) ? rightAtFloor + 1 : 0
+        wrongAtCeiling = trial.isCorrect == false && trial.delta >= ceiling * (1 - 1e-9) ? wrongAtCeiling + 1 : 0
         if reversalDeltas.count < Self.maxReversals, trials.count < Self.maxTrials {
+            if rightAtFloor >= Self.floorRun { stoppedAt = .floor }
+            if wrongAtCeiling >= Self.ceilingRun { stoppedAt = .ceiling }
+        }
+
+        if stoppedAt == nil, reversalDeltas.count < Self.maxReversals, trials.count < Self.maxTrials {
             trials.append(LimitTrial(delta: next, variantFirst: Bool.random(using: &rng), dimension: dimension))
         }
     }
@@ -163,13 +178,18 @@ public struct LimitSession: Equatable, Codable, Sendable {
         let basis = reversalDeltas.isEmpty
             ? trials.suffix(Self.pinnedWindow).map(\.delta)
             : Array(reversalDeltas.suffix(Self.pinnedWindow))
-        let threshold = exp(basis.map { log($0) }.reduce(0, +) / Double(basis.count))
+        var threshold = exp(basis.map { log($0) }.reduce(0, +) / Double(basis.count))
+        switch stoppedAt {
+        case .floor: threshold = Self.floorDelta
+        case .ceiling: threshold = ceiling
+        case nil: break
+        }
         let lastDeltas = trials.suffix(Self.pinnedWindow).map(\.delta)
         let pinnable = lastDeltas.count == Self.pinnedWindow
         return LimitResult(
             threshold: threshold, dimension: dimension, trials: trials.count, reversals: reversals,
-            hitCeiling: pinnable && lastDeltas.allSatisfy { $0 >= ceiling * (1 - 1e-9) },
-            hitFloor: pinnable && lastDeltas.allSatisfy { $0 <= Self.floorDelta * (1 + 1e-9) },
+            hitCeiling: stoppedAt == .ceiling || pinnable && lastDeltas.allSatisfy { $0 >= ceiling * (1 - 1e-9) },
+            hitFloor: stoppedAt == .floor || pinnable && lastDeltas.allSatisfy { $0 <= Self.floorDelta * (1 + 1e-9) },
             deltas: trials.map(\.delta), reversalRounds: reversalRounds)
     }
 }

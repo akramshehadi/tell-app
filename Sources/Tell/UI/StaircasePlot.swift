@@ -14,7 +14,8 @@ struct StaircasePlot: View {
     var threshold: CGFloat = 1
 
     private var hasHistory: Bool { !result.deltas.isEmpty }
-    private var showsThreshold: Bool { summary.outcome != .ceiling }
+    /// Only a measured threshold has a line: at either bound there is nothing found to mark.
+    private var showsThreshold: Bool { summary.outcome == .measured }
 
     var body: some View {
         let grid = page.grid
@@ -39,9 +40,10 @@ struct StaircasePlot: View {
                 }
                 ctx.stroke(seg(px0, yB, px1, yB), with: .color(theme.ink), lineWidth: 1)
                 if hasHistory {
-                    for r in 0...n {
-                        let x = px0 + CGFloat(r) * step
-                        ctx.stroke(seg(x, yB, x, yB + (r % 4 == 0 ? 8 : 4)), with: .color(theme.ink), lineWidth: 1)
+                    // A tick under the middle of each round's step; the long ones are the rounds that carry a number.
+                    for r in 0..<n {
+                        let x = px0 + (CGFloat(r) + 0.5) * step
+                        ctx.stroke(seg(x, yB, x, yB + (labelled.contains(r + 1) ? 8 : 4)), with: .color(theme.ink), lineWidth: 1)
                     }
                     var line = Path()
                     for r in 0..<n {

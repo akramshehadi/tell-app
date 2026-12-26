@@ -42,12 +42,12 @@ struct StageBand: View {
             label("Stage  \u{00B7}  \(model.draft.stimulus.rawValue)", theme, x: grid.margin + 14, base: y + 22, size: 9.5)
                 .accessibilityHidden(true)
             if let rate = model.stage.refreshRate {
-                cap(
-                    "\(Int(rate.rounded())) Hz", mono(10.5, .medium), size: 10.5, color: theme.mute, x: grid.right - 14 - 80, base: y + 22,
-                    width: 80, trailing: true
+                label(
+                    "Display \(Int(rate.rounded())) Hz", theme, x: grid.right - 14 - 200, base: y + 22, size: 9.5, width: 200,
+                    trailing: true
                 ).accessibilityHidden(true)
             }
-            if slide { rulerLabels(x0: x0, travel: travel, base: y + h + 29, grid: grid) }
+            if slide { rulerLabels(x0: x0, travel: travel, base: y + h + 26, grid: grid) }
         }
     }
 
@@ -103,9 +103,15 @@ struct LetterCell: View {
                     letter, HN.f("Bold", layout.letterSize), size: layout.letterSize, color: glyph, x: 16,
                     base: (h + layout.letterSize * 0.714) / 2, tracking: 0,
                     lsb: bearing(letter, "HelveticaNeue-Bold", layout.letterSize))
-                if played && !playing { rect(w - 20, 12, 8, 8, fill) }
+                if played && !playing {
+                    let size: CGFloat = 11
+                    let text = "PLAYED"
+                    let width = hnWidth(text, "HelveticaNeue-Medium", size, tracking: 1.6)
+                    rect(w - 16 - width - 8 - 8, 12 + 1, 8, 8, fill)
+                    label(text, theme, x: w - 16 - width - 1.6, base: 12 + 9, size: size, width: width + 1.6, trailing: true)
+                }
             }
-            label("Play \(letter)", theme, x: x, base: layout.labelBase, size: 10.5, color: theme.ink, bold: true)
+            label("Play \(letter)", theme, x: x + 16, base: layout.labelBase, size: 10.5, color: theme.ink, bold: true)
                 .accessibilityHidden(true)
             keycap(keyName, theme, x: x + w - keyWidth, y: layout.keycapY, w: keyWidth).accessibilityHidden(true)
         }

@@ -136,7 +136,7 @@ Rules:
 - `.bounce`: the variant has bounce increased by `delta` (absolute, damping ratio lowered). `delta` starts at 0.30. The correct answer is the interval holding the variant ("bouncier"). Clamp so damping ratio stays at or above 0.05.
 - Two-down one-up: after two correct answers in a row delta shrinks, after one wrong answer it grows. This converges on 70.7% correct.
 - Step: multiply or divide by 1.5 until the second reversal, then by 1.2.
-- Floor 0.005, ceiling 1.0 for duration and the largest legal value for bounce. Stop after 8 reversals or 40 trials, whichever comes first.
+- Floor 0.005, ceiling 1.0 for duration and the largest legal value for bounce. Stop after 8 reversals or 40 trials, whichever comes first, or sooner at a bound: after `floorRun` = 8 right answers in a row at the floor (result: `hitFloor`, threshold = floor), or after `ceilingRun` = 5 wrong answers in a row at the ceiling (result: `hitCeiling`, threshold = ceiling).
 - `threshold` is the geometric mean of delta at the last 6 reversals (or of all reversals if fewer). `hitFloor` or `hitCeiling` is set when the staircase spent its last 6 trials pinned there.
 - A simulated observer test must show convergence: an observer who is right with probability given by a known psychometric function with true threshold 0.10 gets a median estimate between 0.07 and 0.14 over 400 seeded runs.
 

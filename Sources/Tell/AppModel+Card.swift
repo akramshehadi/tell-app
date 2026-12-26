@@ -4,7 +4,7 @@ import TellCore
 
 /// Save Card: the result on paper as a PNG, written wherever the user chooses.
 extension AppModel {
-    var canSaveCard: Bool { currentEntry != nil && !cardPanelOpen && mainWindow != nil }
+    var canSaveCard: Bool { currentEntry != nil && !cardPanelOpen && (mainWindow != nil || isPosed) }
 
     func saveCard() {
         guard canSaveCard, let entry = currentEntry, let window = mainWindow else { return }

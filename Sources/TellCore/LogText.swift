@@ -9,7 +9,8 @@ public enum LogText {
         public let specA: String
         public let specB: String
         public let count: String
-        public let p: String
+        /// The chance of doing this well by luck alone, as a percentage. Empty for Limit.
+        public let luck: String
     }
 
     private static func formatter(_ format: String, calendar: Calendar) -> DateFormatter {
@@ -66,7 +67,7 @@ public enum LogText {
         case let .tell(_, _, aText, bText, result):
             return Row(
                 date: date, result: sentence(result.verdict), specA: aText, specB: bText,
-                count: "\(result.correct) of \(result.rounds)", p: Stats.formatP(result.pValue))
+                count: "\(result.correct) of \(result.rounds)", luck: Stats.luckPercent(result.pValue))
         case let .limit(reference, referenceText, result):
             let summary = LimitText.summary(result, reference: reference)
             let name = result.dimension.rawValue
@@ -74,11 +75,11 @@ public enum LogText {
             switch summary.outcome {
             case .measured: text = "\(LimitText.percentText(result.threshold)) \(name)"
             case .floor: text = "< \(Format.trimmed(LimitText.floorPercent, 1))% \(name)"
-            case .ceiling: text = "No limit found"
+            case .ceiling: text = summary.headline
             }
             return Row(
                 date: date, result: text, specA: referenceText, specB: name.capitalized,
-                count: "\(result.trials) rounds", p: "\u{2014}")
+                count: "\(result.trials) rounds", luck: "")
         }
     }
 

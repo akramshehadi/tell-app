@@ -1,4 +1,32 @@
+import AppKit
+import Observation
 import SwiftUI
+
+/// Whether a focus mark may show. It stays off at launch and after any mouse click, and Tab or an arrow key inside
+/// a segmented choice turns it on, so the mark answers "where will Return act" for keyboard users and never reads
+/// as a state of the screen.
+@MainActor @Observable
+final class FocusVisibility {
+    static let shared = FocusVisibility()
+    private(set) var keyboard = false
+    @ObservationIgnored private var monitor: Any?
+
+    func show() { if !keyboard { keyboard = true } }
+
+    func install() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) { [weak self] event in
+            MainActor.assumeIsolated {
+                if event.type == .keyDown {
+                    if event.keyCode == 48 { self?.show() }
+                } else if self?.keyboard == true {
+                    self?.keyboard = false
+                }
+            }
+            return event
+        }
+    }
+}
 
 /// Pressed feedback only. Focus is drawn by `PlacedButton`, never by the system ring.
 struct FlatButtonStyle: ButtonStyle {
@@ -7,7 +35,7 @@ struct FlatButtonStyle: ButtonStyle {
     }
 }
 
-/// How a focused control is marked: a 2 pt vermilion frame standing 4 pt off the control, or a 2 pt bar under it.
+/// How a focused control is marked: a 2 pt ink frame standing 4 pt off the control, or a 2 pt ink bar under it.
 enum FocusMark { case outline, underline }
 
 /// The key under focus on the current screen. Controls compare their own id with it.
@@ -32,7 +60,7 @@ struct PlacedButton<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        let focused = focus.wrappedValue == id || forced == id
+        let focused = (focus.wrappedValue == id && FocusVisibility.shared.keyboard) || forced == id
         Button(action: action) {
             ZStack(alignment: .topLeading) {
                 content()
@@ -65,10 +93,10 @@ struct PlacedButton<Content: View>: View {
     @ViewBuilder private var focusMark: some View {
         switch mark {
         case .outline:
-            Rectangle().strokeBorder(theme.accent, lineWidth: 2)
+            Rectangle().strokeBorder(theme.ink, lineWidth: 2)
                 .frame(width: w + 8, height: h + 8).offset(x: -4, y: -4).accessibilityHidden(true)
         case .underline:
-            Rectangle().fill(theme.accent).frame(width: w, height: 2).offset(y: h + 4).accessibilityHidden(true)
+            Rectangle().fill(theme.ink).frame(width: w, height: 2).offset(y: h + 4).accessibilityHidden(true)
         }
     }
 }
@@ -76,6 +104,23 @@ struct PlacedButton<Content: View>: View {
 /// One option of a segmented choice. The group is a single tab stop: only the selected option takes focus,
 /// and the arrow keys move selection and focus together.
 struct ChoiceTab: View {
+    /// A caption that does not fit one line even at 9.5 pt breaks at a space into two. One that still does not fit
+    /// stays a single, smaller line.
+    static func wrap(_ text: String, avail: CGFloat) -> [String] {
+        let font = nsMono(11)
+        guard textWidth(text, nsMono(9.5)) > avail else { return [text] }
+        var first = "", rest = text.split(separator: " ").map(String.init)
+        while let word = rest.first {
+            let next = first.isEmpty ? word : first + " " + word
+            if textWidth(next, font) > avail { break }
+            first = next
+            rest.removeFirst()
+        }
+        let second = rest.joined(separator: " ")
+        guard !first.isEmpty, textWidth(second, font) <= avail else { return [text] }
+        return [first, second]
+    }
+
     @Environment(\.theme) private var theme
 
     let id: String
@@ -91,8 +136,9 @@ struct ChoiceTab: View {
     let step: (Int) -> String?
 
     var body: some View {
+        let lines = Self.wrap(sub, avail: w)
         PlacedButton(
-            id: id, x: x, y: y, w: w, h: 64, enabled: enabled, label: title, hint: hint,
+            id: id, x: x, y: y, w: w, h: lines.count > 1 ? 78 : 64, enabled: enabled, label: title, hint: hint,
             value: selected ? "Selected" : "Not selected", mark: .underline, focusable: selected, focus: focus,
             action: choose
         ) {
@@ -100,12 +146,15 @@ struct ChoiceTab: View {
             cap(
                 title, HN.f("Bold", 32), size: 32, color: selected ? theme.ink : theme.mute, x: 0, base: 40,
                 tracking: -0.7, lsb: bearing(title, "HelveticaNeue-Bold", 32))
-            let subSize = fitMono(sub, size: 11, avail: w)
-            cap(sub, mono(subSize), size: subSize, color: theme.mute, x: 0, base: 60)
+            ForEach(lines.indices, id: \.self) { index in
+                let size = lines.count > 1 ? 11 : fitMono(lines[index], size: 11, avail: w)
+                cap(lines[index], mono(size), size: size, color: theme.mute, x: 0, base: 60 + CGFloat(index) * 13)
+            }
         }
         .onKeyPress(keys: [.leftArrow, .upArrow, .rightArrow, .downArrow]) { press in
             let delta = (press.key == .leftArrow || press.key == .upArrow) ? -1 : 1
             guard let next = step(delta) else { return .handled }
+            FocusVisibility.shared.show()
             Task { @MainActor in focus.wrappedValue = next }
             return .handled
         }

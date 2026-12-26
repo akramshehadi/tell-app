@@ -21,7 +21,7 @@ struct CardView: View {
                 cap(
                     LogText.day(entry.date).uppercased(), HN.f("Medium", 11), size: 11, color: theme.mute, x: grid.margin,
                     base: 44, tracking: 1.6, width: grid.content, trailing: true)
-                specs(grid: grid, y: page.height - 90)
+                specs(grid: grid, y: specBase(page: page))
                 cap(
                     footnote, HN.f("Regular", 11), size: 11, color: theme.mute, x: grid.x(1), base: page.height - 22,
                     width: grid.content)
@@ -38,10 +38,10 @@ struct CardView: View {
             let axis = PlateAxis(page: page)
             let plate = PlateGeometry(a: a, b: b, exposureCount: 14, travel: Double(axis.travel))
             let clock = RevealClock(window: plate.window, rounds: result.rounds)
-            let headline = Headline(verdict: result.verdict, width: page.grid.content)
-            let layout = RevealLayout(page: page, headlineFit: headline.fittingSize)
+            let headline = Headline(verdict: result.verdict, width: page.grid.content, rounds: result.rounds)
+            let layout = RevealLayout(page: page, headlineFit: headline.fittingSize, hasNote: headline.note != nil)
             RevealContent(
-                a: a, b: b, aText: aText, bText: bText, result: result, plate: plate, axis: axis, layout: layout, clock: clock,
+                a: a, b: b, aText: aText, bText: bText, result: result, travel: entry.travel, plate: plate, axis: axis, layout: layout, clock: clock,
                 headline: headline, phase: .infinity, showsSpecs: false)
         case let .limit(reference, _, result):
             let summary = LimitText.summary(result, reference: reference)
@@ -50,11 +50,19 @@ struct CardView: View {
         }
     }
 
+    /// Under the strip of rounds on a Tell card, where the reveal screen has its shortened line; at the foot for Limit.
+    private func specBase(page: Page) -> CGFloat {
+        guard case let .tell(_, _, _, _, result) = entry.kind else { return page.height - 90 }
+        let headline = Headline(verdict: result.verdict, width: page.grid.content, rounds: result.rounds)
+        let layout = RevealLayout(page: page, headlineFit: headline.fittingSize, hasNote: headline.note != nil)
+        return layout.strokeBottom + 38
+    }
+
     private var footnote: String {
-        let rate = "\(Int(entry.refreshRate.rounded())) Hz display"
+        let rate = "\(Int(entry.refreshRate.rounded())) Hz display."
         switch entry.kind {
-        case let .tell(_, _, _, _, result): return "Blind test, \(result.rounds) rounds, \(rate)."
-        case let .limit(_, _, result): return "Blind test, \(result.trials) rounds, \(rate)."
+        case let .tell(_, _, _, _, result): return "Blind test, \(result.rounds) rounds. A, B and a hidden X. \(rate)"
+        case let .limit(_, _, result): return "Staircase test, \(result.trials) rounds. A against altered copies of A. \(rate)"
         }
     }
 
@@ -69,7 +77,7 @@ struct CardView: View {
     private func specs(grid: Grid, y base: CGFloat) -> some View {
         let items = specTexts
         let columns = items.count
-        let width = columns == 1 ? grid.content - 20 : grid.w(6) - 20
+        let width = columns == 1 ? grid.content - 20 : grid.w(6) - 40
         return Surface {
             ForEach(items.indices, id: \.self) { index in
                 let (name, tint, text) = items[index]
@@ -79,10 +87,16 @@ struct CardView: View {
                 // The lone Limit reference sits low, clear of the axis above it; the two Tell specs keep the higher line.
                 let y = columns == 1 ? base + 38 - CGFloat(lines.count - 1) * (size + 4) : base
                 rect(x, y - 8, 8, 8, tint)
-                label(name, theme, x: x + 20, base: y - 22, size: 9)
+                // Beside the spec, not above it, so nothing sits in the strip of rounds over the line.
+                let indent: CGFloat = columns == 1 ? 20 : 40
+                if columns == 1 {
+                    label(name, theme, x: x + 20, base: y - 22, size: 9)
+                } else {
+                    label(name, theme, x: x + 20, base: y, size: 9, color: theme.ink, bold: true)
+                }
                 ForEach(lines.indices, id: \.self) { row in
                     cap(
-                        lines[row], mono(size), size: size, color: theme.ink, x: x + 20, base: y + CGFloat(row) * (size + 4))
+                        lines[row], mono(size), size: size, color: theme.ink, x: x + indent, base: y + CGFloat(row) * (size + 4))
                 }
             }
         }

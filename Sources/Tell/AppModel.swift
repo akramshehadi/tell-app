@@ -73,6 +73,8 @@ final class AppModel {
     @ObservationIgnored private var setup = Setup()
     @ObservationIgnored var keyMonitor: Any?
     @ObservationIgnored var cardPanelOpen = false
+    /// Snapshots render without a window, so they count as having one for what a window enables.
+    @ObservationIgnored private(set) var isPosed = false
     @ObservationIgnored private var draftSave: Task<Void, Never>?
 
     /// What the running session was started from, kept so the logbook entry matches what was played.
@@ -80,6 +82,8 @@ final class AppModel {
         var aText = ""
         var bText = ""
         var stimulus = StimulusKind.slide
+        /// The stage travel when the first play of the test began.
+        var travel: Double?
     }
 
     init() {
@@ -107,6 +111,7 @@ final class AppModel {
         }
         sound.isEnabled = settings.soundsOn
         installKeyMonitor()
+        FocusVisibility.shared.install()
         observeUndoManagers()
     }
 
@@ -212,6 +217,7 @@ final class AppModel {
         let token = playToken
         playing = stimulus
         stage.stimulus = setup.stimulus
+        if setup.travel == nil, stage.travelPoints > 0 { setup.travel = stage.travelPoints }
         stage.accessibilityState = "Playing \(stimulus.rawValue.uppercased())"
         stage.play(spec) { [weak self] outcome in
             self?.finishPlay(stimulus, token: token, outcome: outcome)
@@ -229,11 +235,31 @@ final class AppModel {
         }
     }
 
+    static func cutShortNotice(_ stimulus: Stimulus) -> String {
+        "\(stimulus.rawValue.uppercased()) was cut short. Play it again."
+    }
+
     private func finishPlay(_ stimulus: Stimulus, token: Int, outcome: PlayOutcome) {
+        // A play replaced by another reports after the new one has taken the token, so it is judged before the guard.
+        if case let .cut(settled, clean) = outcome {
+            guard screen.isTest else { return }
+            if settled {
+                register(stimulus, clean: clean)
+            } else if playing != stimulus {
+                notice = Self.cutShortNotice(stimulus)
+            }
+            return
+        }
         guard token == playToken else { return }
         playing = nil
         stage.accessibilityState = "Idle"
         guard case let .finished(clean, _, _) = outcome else { return }
+        if notice == Self.cutShortNotice(stimulus) { notice = nil }
+        register(stimulus, clean: clean)
+    }
+
+    /// A play counts as seen once its motion has settled, unless a frame came late.
+    private func register(_ stimulus: Stimulus, clean: Bool) {
         if !clean, settings.discardLatePlays {
             notice = Self.lateFrameNotice
             return
@@ -334,11 +360,18 @@ final class AppModel {
 
     // MARK: Finishing
 
+    /// How far the edge travelled on the stage this test was played on, so a gap in points can always be read
+    /// against the same travel, whatever size the window is later.
+    private var travelUsed: Double? {
+        let travel = setup.travel ?? stage.travelPoints
+        return travel > 0 ? travel.rounded() : nil
+    }
+
     private func finishTell(_ session: TellSession) {
         guard let result = session.result else { return }
         let entry = LogEntry(
             kind: .tell(a: session.a, b: session.b, aText: setup.aText, bText: setup.bText, result: result),
-            stimulus: setup.stimulus.rawValue, refreshRate: stage.refreshRate ?? 0)
+            stimulus: setup.stimulus.rawValue, refreshRate: stage.refreshRate ?? 0, travelPoints: travelUsed)
         tell = nil
         conclude(entry, screen: .tellResult(entry))
     }
@@ -347,7 +380,7 @@ final class AppModel {
         guard let result = session.result else { return }
         let entry = LogEntry(
             kind: .limit(reference: session.reference, referenceText: setup.aText, result: result),
-            stimulus: setup.stimulus.rawValue, refreshRate: stage.refreshRate ?? 0)
+            stimulus: setup.stimulus.rawValue, refreshRate: stage.refreshRate ?? 0, travelPoints: travelUsed)
         limit = nil
         conclude(entry, screen: .limitResult(entry))
     }
@@ -383,7 +416,7 @@ final class AppModel {
         guard let entry = currentEntry else { return nil }
         switch entry.kind {
         case let .tell(_, _, aText, bText, result):
-            return ResultText.tell(result, a: aText, b: bText)
+            return ResultText.tell(result, a: aText, b: bText, travel: entry.travel)
         case let .limit(reference, referenceText, result):
             return ResultText.limit(result, reference: reference, referenceText: referenceText, refreshRate: entry.refreshRate)
         }
@@ -497,6 +530,7 @@ final class AppModel {
         screen: Screen, tell: TellSession? = nil, limit: LimitSession? = nil, playing: Stimulus? = nil, played: Set<Stimulus> = [],
         logbook: Logbook? = nil, selected: UUID? = nil, opened: LogEntry? = nil
     ) {
+        isPosed = true
         if let logbook { self.logbook = logbook }
         if let selected { selectedEntryID = selected }
         self.screen = screen

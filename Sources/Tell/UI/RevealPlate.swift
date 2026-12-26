@@ -9,6 +9,8 @@ struct RevealPlate: View {
 
     let a: MotionSpec
     let b: MotionSpec
+    /// The stage travel the test was played on; the gap in points is read against it, whatever width the plate has.
+    let travel: Double
     let plate: PlateGeometry
     let axis: PlateAxis
     let layout: RevealLayout
@@ -26,12 +28,13 @@ struct RevealPlate: View {
         let reveal = ease(phase, clock.gapAt, clock.gapAt + 0.05)
         let growth = ease(phase, clock.gapAt, clock.gapAt + RevealClock.bracketDuration)
         Surface {
-            label("Exposures", theme, x: grid.x(1), base: layout.plateLabelBase, size: 9.5, color: theme.ink, bold: true)
-            label("Start", theme, x: axis.x0 - 40, base: layout.plateLabelBase, size: 9, width: 80, centered: true)
-            label("End", theme, x: axis.x1 - 40, base: layout.plateLabelBase, size: 9, width: 80, centered: true)
+            // The interval belongs to the label, so it is set under it; Start and End keep the label's own line, clear of it.
+            label("Exposures", theme, x: grid.x(1), base: layout.plateLabelBase - 12, size: 9.5, color: theme.ink, bold: true)
             label(
-                "Exposed every \(Int((plate.exposureInterval * 1000).rounded())) ms", theme, x: grid.right - 260,
-                base: layout.plateLabelBase, size: 9, width: 260, trailing: true)
+                "Position every \(Int((plate.exposureInterval * 1000).rounded())) ms", theme, x: grid.x(1),
+                base: layout.plateLabelBase, size: 9)
+            label("Start", theme, x: axis.x0 - 40, base: layout.plateLabelBase - 12, size: 9, width: 80, centered: true)
+            label("End", theme, x: axis.x1 - 40, base: layout.plateLabelBase - 12, size: 9, width: 80, centered: true)
             canvas { context, _ in
                 drawRails(context)
                 for (spec, track, y, colour) in rows { drawRow(context, spec, track, y, colour, travelled) }
@@ -50,7 +53,7 @@ struct RevealPlate: View {
     // MARK: Drawing
 
     private func box(_ x: CGFloat, _ cy: CGFloat) -> Path {
-        Path(roundedRect: CGRect(x: x - size / 2, y: cy - size / 2, width: size, height: size), cornerRadius: Theme.objectRadius)
+        Path(CGRect(x: x - size / 2, y: cy - size / 2, width: size, height: size))
     }
 
     private func drawRails(_ context: GraphicsContext) {
@@ -132,7 +135,8 @@ struct RevealPlate: View {
         .accessibilityHidden(true)
     }
 
-    /// Beside the bracket, on whichever side has room before the Start or End rule.
+    /// Beside the bracket, on whichever side has room before the Start or End rule. When even the smallest size
+    /// does not fit on one line it is set on two, the position first and the time under it.
     private func gapNote(_ mark: PlateGeometry.GapMark) -> some View {
         let text = gapText
         let font = "HelveticaNeue-Bold"
@@ -142,25 +146,34 @@ struct RevealPlate: View {
         let onRight = hnWidth(text, font, 14, tracking: 0.1) <= rightRoom || rightRoom >= leftRoom
         let room = max(40, onRight ? rightRoom : leftRoom)
         var fontSize: CGFloat = 14
-        while fontSize > 10, hnWidth(text, font, fontSize, tracking: 0.1) > room { fontSize -= 0.5 }
-        let width = hnWidth(text, font, fontSize, tracking: 0.1).rounded(.up) + 2
-        return cap(
-            text, HN.n("Bold", fontSize), size: fontSize, color: theme.accent, x: onRight ? right + 16 : left - 16 - width,
-            base: layout.mid + 5, tracking: 0.1, width: width, trailing: !onRight
-        ).accessibilityHidden(true)
+        while fontSize > 11, hnWidth(text, font, fontSize, tracking: 0.1) > room { fontSize -= 0.5 }
+        let lines = hnWidth(text, font, fontSize, tracking: 0.1) <= room
+            ? [text]
+            : (text.components(separatedBy: ", at ").count == 2
+                ? [text.components(separatedBy: ", at ")[0], "at " + text.components(separatedBy: ", at ")[1]] : [text])
+        let width = (lines.map { hnWidth($0, font, fontSize, tracking: 0.1) }.max() ?? 0).rounded(.up) + 2
+        return ZStack(alignment: .topLeading) {
+            ForEach(lines.indices, id: \.self) { row in
+                cap(
+                    lines[row], HN.n("Bold", fontSize), size: fontSize, color: theme.accent,
+                    x: onRight ? right + 16 : left - 16 - width,
+                    base: layout.mid + 5 + (lines.count == 2 ? (row == 0 ? -9 : 9) : 0), tracking: 0.1, width: width,
+                    trailing: !onRight)
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     /// The figures of the Largest gap table, not of the nearest exposure pair, so the two always agree.
     private var gapText: String {
-        let points = plate.gap.maxDifference * Double(axis.travel)
-        return points < 1 ? "Less than a point apart" : "\(Int(points.rounded())) pt apart at \(Int((plate.gap.time * 1000).rounded())) ms"
+        plate.gap.maxDifference * travel < 1 ? "Less than a point apart" : ResultText.gapLine(plate.gap, travel: travel)
     }
 
     private var description: String {
-        let points = plate.gap.maxDifference * Double(axis.travel)
+        let points = plate.gap.maxDifference * travel
         let gap = plate.gapMark == nil ? "" : (points < 1
             ? "The two are never a full point apart."
-            : "Furthest apart at \(Int((plate.gap.time * 1000).rounded())) milliseconds, \(Int(points.rounded())) points.")
-        return "Exposure plate. Row A and row B each show 14 exposures at equal steps in time, one every \(Int((plate.exposureInterval * 1000).rounded())) milliseconds, over \(Int((plate.window * 1000).rounded())) milliseconds, along a travel of \(Int(axis.travel)) points. \(gap)"
+            : "Furthest apart at \(Int((plate.gap.time * 1000).rounded())) milliseconds, \(ResultText.gapPoints(plate.gap, travel: travel)) points, \(String(format: "%.1f", plate.gap.maxDifference * 100)) percent of the travel.")
+        return "Exposure plate. Row A and row B each show 14 exposures at equal steps in time, one every \(Int((plate.exposureInterval * 1000).rounded())) milliseconds, over \(Int((plate.window * 1000).rounded())) milliseconds, along a travel of \(Int(travel)) points. \(gap)"
     }
 }

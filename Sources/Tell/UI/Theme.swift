@@ -25,8 +25,7 @@ extension NSColor {
     }
 }
 
-/// Every visual token. Paper and ink and one vermilion. Flat: no shadows, no gradients, radius 0 except
-/// the stimulus object and keycap hints.
+/// Every visual token. Paper and ink and one vermilion. Flat: no shadows, no gradients, radius 0 everywhere.
 struct Theme {
     let bg: Color
     let ink: Color
@@ -68,8 +67,7 @@ struct Theme {
         Theme(dark: dark, increasedContrast: increasedContrast)
     }
 
-    static let keycapRadius: CGFloat = 3
-    static let objectRadius: CGFloat = 4
+    static let objectRadius: CGFloat = 0
     static let objectSize: CGFloat = 40
 
     static let windowBackground = NSColor.dynamic(light: 0xFBFAF7, dark: 0x111111)

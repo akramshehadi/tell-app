@@ -78,13 +78,13 @@ func withX(_ string: String, _ theme: Theme, _ color: Color? = nil) -> Text {
     return out
 }
 
-/// Keycap hint: 1 pt outline at 3 pt radius, mono label.
+/// Keycap hint: 1 pt square outline, mono label.
 func keycap(
     _ string: String, _ theme: Theme, x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat = 24, color: Color? = nil,
     size: CGFloat = 11
 ) -> some View {
     ZStack(alignment: .topLeading) {
-        RoundedRectangle(cornerRadius: Theme.keycapRadius, style: .continuous)
+        Rectangle()
             .strokeBorder(color ?? theme.mute, lineWidth: 1)
             .frame(width: w, height: h).offset(x: x, y: y).accessibilityHidden(true)
         cap(
@@ -111,6 +111,14 @@ func middleTruncated(_ string: String, _ font: NSFont, to width: CGFloat) -> Str
         if textWidth(candidate, font) <= width { return candidate }
     }
     return "…"
+}
+
+/// `string` cut at the end with an ellipsis until it fits `width`, so the start, which says most, always shows.
+func tailTruncated(_ string: String, _ font: NSFont, to width: CGFloat) -> String {
+    guard textWidth(string, font) > width else { return string }
+    var kept = string
+    while kept.count > 1, textWidth(kept + "\u{2026}", font) > width { kept.removeLast() }
+    return kept.trimmingCharacters(in: .whitespaces) + "\u{2026}"
 }
 
 /// `text` set in mono: shrunk first, down to `floor`, then cut in the middle, so it always stays inside `avail`.

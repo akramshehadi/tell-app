@@ -35,6 +35,24 @@ final class LogbookTests: XCTestCase {
             stimulus: "sheet", refreshRate: 60)
     }
 
+    func testTravelIsKeptAndOldEntriesFallBackToEightHundred() throws {
+        let plain = tellEntry(at: 1)
+        XCTAssertNil(plain.travelPoints)
+        XCTAssertEqual(plain.travel, 800)
+        let measured = LogEntry(
+            date: plain.date, kind: plain.kind, stimulus: "slide", refreshRate: 120, travelPoints: 612)
+        XCTAssertEqual(measured.travel, 612)
+        let data = try JSONEncoder().encode(measured)
+        XCTAssertEqual(try JSONDecoder().decode(LogEntry.self, from: data).travel, 612)
+
+        // An entry written before the field existed has no `travelPoints` key at all.
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(plain)) as? [String: Any])
+        object.removeValue(forKey: "travelPoints")
+        let old = try JSONDecoder().decode(LogEntry.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertNil(old.travelPoints)
+        XCTAssertEqual(old.travel, 800)
+    }
+
     func testAddPutsNewestFirstAndRemoveReturnsTheEntry() {
         var book = Logbook()
         let first = tellEntry(at: 100), second = limitEntry(at: 200)

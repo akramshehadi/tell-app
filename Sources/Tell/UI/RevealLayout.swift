@@ -24,6 +24,8 @@ struct RevealClock {
 struct RevealLayout {
     let headlineSize: CGFloat
     let headlineBase: CGFloat
+    let noteBase: CGFloat
+    let noteSize: CGFloat
     let tableY: CGFloat
     let tableHeight: CGFloat
     let plateLabelBase: CGFloat
@@ -42,7 +44,7 @@ struct RevealLayout {
     var mid: CGFloat { (aY + bY) / 2 }
     var strokeTop: CGFloat { strokeBottom - tallHeight }
 
-    init(page: Page, headlineFit: CGFloat) {
+    init(page: Page, headlineFit: CGFloat, hasNote: Bool = false) {
         let h = page.height
         // Below the minimum the squeeze goes on a little, for a banner taking its share of the page.
         let c = max(-0.25, min(1, (h - 540) / 200))
@@ -52,14 +54,17 @@ struct RevealLayout {
         headlineSize = min(headlineFit, 132, v(56, 132))
         headlineBase = 72 + headlineSize * 0.714
         tableHeight = v(72, 82)
-        tableY = headlineBase + v(24, 28, 0.04)
-        plateLabelBase = tableY + tableHeight + v(24, 30, 0.04)
+        noteSize = v(14, 18)
+        // The note sits below the headline's descenders; the table follows it instead of the headline.
+        noteBase = headlineBase + headlineSize * 0.21 + v(14, 22)
+        tableY = (hasNote ? noteBase : headlineBase) + v(hasNote ? 16 : 24, 28, 0.04)
+        plateLabelBase = tableY + tableHeight + v(32, 38, 0.04)
         aY = plateLabelBase + v(30, 42, 0.04)
-        bY = aY + v(70, 104, 0.3)
+        bY = aY + v(hasNote ? 56 : 70, 104, 0.3)
         axisY = bY + v(34, 42, 0.1)
         tickLabelBase = axisY + 22
-        specsBase = tickLabelBase + v(26, 36, 0.1)
-        roundsBase = specsBase + v(26, 36, 0.1)
+        specsBase = tickLabelBase + v(hasNote ? 22 : 26, 36, 0.1)
+        roundsBase = specsBase + v(hasNote ? 22 : 26, 36, 0.1)
         tallHeight = v(20, 32)
         shortHeight = v(10, 14)
         strokeBottom = roundsBase + v(8, 10) + tallHeight

@@ -25,34 +25,46 @@ public enum LimitText {
 
     public static func summary(_ result: LimitResult, reference: MotionSpec) -> LimitSummary {
         if result.hitCeiling {
+            let largest = percentText(result.threshold)
             return LimitSummary(
-                outcome: .ceiling, headline: "No limit found", detail: "This test could not find your limit.",
-                thresholdCell: "Not found", thresholdValue: "None", thresholdUnit: "", millisecondsCell: nil, thresholdLabel: "No limit")
+                outcome: .ceiling, headline: "Not felt, even at \(largest)", detail: "This test could not find your limit.",
+                thresholdCell: "Not found", thresholdValue: "None", thresholdUnit: "", millisecondsCell: nil, thresholdLabel: "Not felt")
         }
         if result.hitFloor {
             let floor = "\(Format.trimmed(floorPercent, 1))%"
+            let change: String
+            switch result.dimension {
+            case .duration:
+                let milliseconds = reference.settlingDuration * 1000
+                change = "At \(Format.fixed(milliseconds, 0)) ms, \(floor) is \(Format.fixed(milliseconds * floorPercent / 100, 0)) ms."
+            case .bounce:
+                let damping: String
+                if case let .spring(_, ratio) = reference { damping = "At damping \(Format.fixed(ratio, 2)), " } else { damping = "" }
+                change = damping + "\(floor) is \(Format.fixed(floorPercent / 100, 3))."
+            }
             return LimitSummary(
-                outcome: .floor, headline: "Below \(floor)",
-                detail: "You reached the floor of this test. You were still telling them apart at \(floor).",
+                outcome: .floor, headline: "Below \(floor)", detail: "You felt every change this test can make. \(change)",
                 thresholdCell: "Below \(Format.trimmed(floorPercent, 1)) %",
                 thresholdValue: "<\(Format.trimmed(floorPercent, 1))", thresholdUnit: " %", millisecondsCell: nil, thresholdLabel: "Below \(floor)")
         }
         let percent = percentText(result.threshold)
+        let value = String(percent.dropLast())
+        let article = article(before: percent)
         switch result.dimension {
         case .duration:
             let milliseconds = reference.settlingDuration * 1000
             let change = Format.fixed(result.threshold * milliseconds, 0)
             return LimitSummary(
                 outcome: .measured, headline: "You can feel \(percent)",
-                detail: "A \(percent) change in duration. At \(Format.fixed(milliseconds, 0)) ms that is \(change) ms.",
-                thresholdCell: "\(oneDecimal(result.threshold)) %", thresholdValue: oneDecimal(result.threshold),
-                thresholdUnit: " %", millisecondsCell: "\(change) ms", thresholdLabel: oneDecimal(result.threshold) + "%")
+                detail: "\(article) \(percent) change in duration. At \(Format.fixed(milliseconds, 0)) ms that is \(change) ms.",
+                thresholdCell: "\(value) %", thresholdValue: value,
+                thresholdUnit: " %", millisecondsCell: "\(change) ms", thresholdLabel: percent)
         case .bounce:
             return LimitSummary(
                 outcome: .measured, headline: "You can feel \(percent)",
-                detail: ["A \(percent) change in bounce.", dampingSentence(result, reference: reference)].compactMap { $0 }.joined(separator: " "),
-                thresholdCell: "\(oneDecimal(result.threshold)) %", thresholdValue: oneDecimal(result.threshold),
-                thresholdUnit: " %", millisecondsCell: nil, thresholdLabel: oneDecimal(result.threshold) + "%")
+                detail: ["\(article) \(percent) change in bounce.", dampingSentence(result, reference: reference)].compactMap { $0 }.joined(separator: " "),
+                thresholdCell: "\(value) %", thresholdValue: value,
+                thresholdUnit: " %", millisecondsCell: nil, thresholdLabel: percent)
         }
     }
 
@@ -69,17 +81,18 @@ public enum LimitText {
             let rounds = result.reversalRounds.map { String($0 + 1) }.joined(separator: ", ")
             parts.append("It turned around at rounds \(rounds).")
         }
-        parts.append(summary.outcome == .ceiling ? "No limit found." : "Threshold \(summary.thresholdLabel).")
+        parts.append(summary.outcome == .ceiling ? "\(summary.headline)." : "Threshold \(summary.thresholdLabel).")
         return parts.joined(separator: " ")
     }
 
-    /// Whole percent, or one decimal below 1%: `9%`, `0.7%`.
-    public static func percentText(_ fraction: Double) -> String {
-        let percent = fraction * 100
-        return (percent >= 1 ? Format.fixed(percent, 0) : Format.fixed(percent, 1)) + "%"
-    }
+    /// One decimal below 10%, whole from 10%: `0.7%`, `8.9%`, `11%`.
+    public static func percentText(_ fraction: Double) -> String { Format.percent(fraction * 100) }
 
-    private static func oneDecimal(_ fraction: Double) -> String { Format.fixed(fraction * 100, 1) }
+    /// `An` before a percentage read aloud with a vowel first: 8, 11, 18 and the eighties. `A` otherwise.
+    public static func article(before percentText: String) -> String {
+        let whole = Int(percentText.prefix { $0.isNumber }) ?? 0
+        return whole == 8 || whole == 11 || whole == 18 || (80...89).contains(whole) ? "An" : "A"
+    }
 
     /// The absolute figure for bounce: the damping ratio of the reference against the one that was just noticeable.
     private static func dampingSentence(_ result: LimitResult, reference: MotionSpec) -> String? {

@@ -12,7 +12,7 @@ Where this file and the mockups disagree, this file wins. Where `APP_SPEC.md` an
 - The 12-column grid: 48 pt side margins, 24 pt gutters, 8 pt unit. Edges of things line up with column edges. Check this in screenshots.
 - Layout must hold from 860x580 to full screen on a 3440x1440 display. Content has a maximum width of 1400 pt and is centred beyond that. On short windows the least important block gives way first (the footnote line, then the curve plot's height). Nothing may overlap or clip at the minimum size.
 - Light and dark both designed, following the system appearance, switching live.
-- The window uses a transparent full-size-content title bar so the paper runs to the top edge; the header row (TELL / screen name / context) sits level with the traffic lights' row bottom as in the mockups. The window title is still set (`Tell — Bench`) for Mission Control and VoiceOver but hidden visually.
+- The window uses a transparent full-size-content title bar so the paper runs to the top edge; the header row (TELL / screen name / context) sits level with the traffic lights' row bottom as in the mockups. The window title is still set (`Tell · Bench`) for Mission Control and VoiceOver but hidden visually.
 - Every control is reachable by Tab, shows a visible focus mark (a 2 pt vermilion underline or outline, never the default blue ring), acts on Space or Return, and has a VoiceOver label, value and hint. Decorative marks are hidden from accessibility.
 - Chrome transitions are 160 ms ease-out opacity or offset changes, interruptible, and never run while a stimulus is playing. With Reduce Motion they are plain cross-fades.
 - No dead controls. A disabled control says why next to it.

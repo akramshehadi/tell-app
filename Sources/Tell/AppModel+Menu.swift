@@ -60,7 +60,7 @@ extension AppModel {
     /// Make It Harder after a clear verdict, Run 24 Rounds after "too close": both are the Cmd-D action.
     var canAdjustDifficulty: Bool { onResult && (canMakeHarder || canRun24) }
 
-    var difficultyTitle: String { canRun24 ? "Run 24 Rounds" : "Make It Harder" }
+    var difficultyTitle: String { canRun24 ? "Run 24 Rounds" : "Make It Harder (Halves the Difference)" }
 
     func adjustDifficulty() {
         guard canAdjustDifficulty else { return }

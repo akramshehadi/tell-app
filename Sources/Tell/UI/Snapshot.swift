@@ -80,10 +80,10 @@ enum Snapshot {
 
     private static func title(_ model: AppModel) -> String {
         switch model.screen {
-        case .bench: return "Tell \u{2014} Bench"
-        case .tell, .limit: return "Tell \u{2014} Test"
-        case .tellResult, .limitResult: return "Tell \u{2014} Result"
-        case .logbook: return "Tell \u{2014} Logbook"
+        case .bench: return "Tell · Bench"
+        case .tell, .limit: return "Tell · Test"
+        case .tellResult, .limitResult: return "Tell · Result"
+        case .logbook: return "Tell · Logbook"
         }
     }
 }

@@ -67,13 +67,9 @@ struct BenchPlot: View {
             ticks(X: X, Y: Y)
             if showsB, let gap, b != nil, gap.time <= Self.tMax {
                 cap(
-                    String(format: "%.1f%% of the travel at %d ms", gap.maxDifference * 100, Int((gap.time * 1000).rounded())),
+                    String(format: "Furthest apart: %.1f%% of the travel at %d ms", gap.maxDifference * 100, Int((gap.time * 1000).rounded())),
                     HN.n("Bold", 13), size: 13, color: theme.accent, x: X(gap.time) + 14, base: yB - 34)
                 .accessibilityHidden(true)
-            }
-            if waiting {
-                cap("B is drawn once it parses.", mono(11), size: 11, color: theme.mute, x: grid.x(8), base: yT + 40)
-                    .accessibilityHidden(true)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -88,6 +84,12 @@ struct BenchPlot: View {
                 context.stroke(
                     seg(grid.right - 53, y, grid.right - 17, y), with: .color(showsB ? theme.ink : theme.faint),
                     style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+            }
+            if waiting {
+                cap(
+                    "B is drawn once it can be read.", mono(10.5), size: 10.5, color: theme.mute, x: grid.right - 149 - 24 - 300,
+                    base: layout.ruleTop + 22, width: 300, trailing: true)
+                .accessibilityHidden(true)
             }
             label("A", theme, x: grid.right - 105, base: layout.ruleTop + 22, size: 10, color: theme.ink, bold: true)
             label("B", theme, x: grid.right - 9, base: layout.ruleTop + 22, size: 10, color: showsB ? theme.ink : theme.mute, bold: true)

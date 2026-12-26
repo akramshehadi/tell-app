@@ -31,7 +31,7 @@ struct TestView: View {
             }
             footer(grid, layout, limit: limit)
             if let notice = model.notice {
-                cap(notice, mono(10.5), size: 10.5, color: theme.accent, x: grid.margin, base: layout.stageBottom + 54)
+                cap(notice, mono(10.5), size: 10.5, color: theme.accent, x: grid.margin, base: layout.noticeBase)
             }
         }
         .onAppear { configureStage() }
@@ -138,21 +138,24 @@ struct TestView: View {
     // MARK: Footer
 
     private func footer(_ grid: Grid, _ layout: TestLayout, limit: Bool) -> some View {
-        Surface {
-            if limit {
-                label(
-                    "Round \(limitAnswered + 1)  \u{00B7}  Reversal \(model.limit?.reversals ?? 0) of \(LimitSession.maxReversals)", theme,
-                    x: grid.x(1), base: layout.footerBase, size: 10.5, color: theme.ink, bold: true)
-            } else {
-                label(
-                    "Round \(min((model.tell?.currentIndex ?? 0) + 1, model.tell?.rounds ?? model.draft.rounds)) of \(model.tell?.rounds ?? model.draft.rounds)",
-                    theme, x: grid.x(1), base: layout.footerBase, size: 10.5, color: theme.ink, bold: true)
-            }
+        let tracking: CGFloat = 1.6
+        let rounds = model.tell?.rounds ?? model.draft.rounds
+        let round = limit ? "Round \(limitAnswered + 1)  \u{00B7}  Reversal \(model.limit?.reversals ?? 0) of \(LimitSession.maxReversals)"
+            : "Round \(min((model.tell?.currentIndex ?? 0) + 1, rounds)) of \(rounds)"
+        let ends = "  \u{00B7}  Esc ends the test"
+        let right = limit
+            ? "Ends after \(LimitSession.maxReversals) changes of direction, \(LimitSession.maxTrials) rounds at most."
+            : "Nothing is marked right or wrong until the end."
+        return Surface {
             cap(
-                limit ? "Nothing is marked right or wrong." : "Nothing is marked right or wrong until the end.", mono(10.5),
-                size: 10.5, color: theme.mute, x: grid.x(7), base: layout.footerBase, width: grid.w(6), trailing: true)
+                Text(round.uppercased()).font(HN.f("Bold", 10.5)).tracking(tracking).foregroundColor(theme.ink)
+                    + Text(ends.uppercased()).font(HN.f("Medium", 10.5)).tracking(tracking).foregroundColor(theme.mute),
+                size: 10.5, x: grid.x(1), base: layout.footerBase)
+            cap(
+                right, mono(10.5), size: 10.5, color: theme.mute, x: grid.x(7), base: layout.footerBase, width: grid.w(6),
+                trailing: true)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(limit ? "Round \(limitAnswered + 1), reversal \(model.limit?.reversals ?? 0) of \(LimitSession.maxReversals). Nothing is marked right or wrong." : "Round \(min((model.tell?.currentIndex ?? 0) + 1, model.tell?.rounds ?? model.draft.rounds)) of \(model.tell?.rounds ?? model.draft.rounds). Nothing is marked right or wrong until the end.")
+        .accessibilityLabel("\(round). Escape ends the test. \(right)")
     }
 }

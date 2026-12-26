@@ -25,7 +25,10 @@ Read this first after any restart. Continue from "Next", do not start over.
   - Engine layer done and committed as c78a453: model, stage, sounds, icon installed. `-TellSelfTest` run by me on the 160 Hz display: 4 rounds finished, 12 counted plays, 0 late frames in counted plays, logbook written.
   - Layer 2 screens done (Theme, Kit, chrome, Bench, Tell test, Reveal, plain Limit result, Logbook, Settings). Verified by me on 2026-12-26: build clean, 146 TellCore tests pass, `-TellSnapshot` writes 29 PNGs, `-TellSelfTest` finishes 4 rounds. In the real app I typed two springs, ran all 12 rounds, watched the reveal build, read the result (7 of 12, p = 0.387, "You were guessing."), copied the result text and saw the real icon in the Dock.
   - Layer 3 done (Limit test and result, Logbook, Save Card, Settings, Help, About, menus, accessibility pass, issues 3, 4, 5, 7). Verified by me on 2026-12-26: build clean with no warnings, 172 TellCore tests pass, `-TellSnapshot` writes 49 PNGs. In the real app I saw: empty Bench with calm prompts, Examples menu loading a pair, Limit layout, a Limit test starting from Test > Begin, End Test confirmation, Logbook list, open entry with reveal, Delete and Undo Delete Entry, Save Card panel (name and folder right, Save not pressed, see NEEDS_HUMAN 5), Help and Settings windows, About panel, the last pair restored after quit and relaunch.
-- Phase 4 (test, fix, polish) is next. Open issues 11, 12, 13 in `ISSUES.md`.
+- Phase 4 (test, fix, polish) in progress.
+  - Round 1 testing done by me on 2026-12-26 with real mouse and key input: typed two specs, began with Return, played with keys and clicks, answered with arrows and clicks, ended a test with ⌘. and confirmed, ⌘1 and ⌘2, full screen from the View menu, quit and relaunch restore, light mode (`-NSRequiresAquaSystemAppearance YES`), a whole Limit session by hand (23 rounds, 8 reversals, "You can feel 83%."), Copy result (clipboard read back), window dragged to its minimum size. Idle at the result screen: 0.0% CPU, 104 MB.
+  - Round 1 findings: Format menu is back (issue 8), focus marks read as state, a cut-short play stalls the test with almost no hint, "a 83% change", the largest gap changes with window width, plus the two reviews (first-time user, designer). All sent to one implementer as items 1 to 18. Its work is not yet verified.
+  - To do after it reports: verify build, tests, snapshots and the real app myself, close issues in `ISSUES.md`, commit, then round 2.
 
 ## How to build and test
 
@@ -46,4 +49,4 @@ Read this first after any restart. Continue from "Next", do not start over.
 - The Limit result headline differs between `design/REFINE_SPEC.md` ("You can feel 9%.") and `docs/APP_SPEC.md`. Use the short headline with the long sentence under it.
 - A play can still drop one frame now and then on the 160 Hz display (2 of 14 in one self-test). It is discarded and replayed. Measure the rate in Phase 4 round 1 (issue 1).
 - The Dock caches a generic icon for the `dd/` build path. Judge the icon from a copy at a fresh path.
-- Computer-use clicks are accessibility presses, and key presses are unverified. Real mouse and key handling still needs a check in Phase 4.
+- ⌃⌘F sent as a key chord did not enter full screen in one try. The menu item works. Recheck in round 2.

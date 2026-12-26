@@ -16,4 +16,10 @@ enum Format {
         }
         return text == "-0" ? "0" : text
     }
+
+    /// One precision wherever a percentage is shown: a decimal below 10, whole from 10. `percent` is already times 100.
+    static func percent(_ percent: Double) -> String {
+        let tenths = (percent * 10).rounded() / 10
+        return fixed(percent, tenths >= 10 ? 0 : 1) + "%"
+    }
 }

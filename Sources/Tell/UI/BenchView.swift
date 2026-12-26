@@ -134,7 +134,7 @@ struct BenchView: View {
                     return "mode-limit"
                 })
             ChoiceTab(
-                id: "mode-limit", title: "Limit", sub: "finds your threshold", selected: model.draft.mode == .limit,
+                id: "mode-limit", title: "Limit", sub: "the smallest change you can feel, uses A only", selected: model.draft.mode == .limit,
                 x: grid.x(10), y: layout.tabsY, w: grid.w(3), focus: $focus,
                 hint: "Finds the smallest change you can feel.",
                 choose: { model.draft.mode = .limit },
@@ -170,7 +170,17 @@ struct BenchView: View {
         let x = grid.x(9), w = grid.w(4), h = layout.beginHeight
         let enabled = model.canBegin
         var reason: String?
-        if case let .blocked(text) = analysis.readiness { reason = text } else if belowPixel(analysis) { reason = Self.belowPixelNote }
+        // A spec that cannot be read already says so under its own field, so Begin does not say it twice.
+        let failed: (Result<ParsedSpec, SpecParseError>, String) -> Bool = { result, text in
+            if case .failure = result { return !BenchDraft.isEmpty(text) }
+            return false
+        }
+        let saidInline = failed(analysis.a, model.draft.aText) || (model.draft.mode == .tell && failed(analysis.b, model.draft.bText))
+        if case let .blocked(text) = analysis.readiness {
+            if !saidInline { reason = text }
+        } else if belowPixel(analysis) {
+            reason = Self.belowPixelNote
+        }
         return Surface {
             PlacedButton(
                 id: "begin", x: x, y: layout.beginY, w: w, h: h, enabled: enabled, label: "Begin",

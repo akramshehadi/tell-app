@@ -52,7 +52,7 @@ struct LogbookView: View {
         let listTop: CGFloat = 214
         let actionsY = layout.actionsY
         let columns: [(String, Int, Bool)] = [
-            ("Date", 1, false), ("Result", 3, false), ("Spec A", 5, false), ("Spec B", 8, false), ("Count", 11, false), ("P", 12, true),
+            ("Date", 1, false), ("Result", 3, false), ("Specs", 6, false), ("Count", 10, false), ("Luck", 12, true),
         ]
         let reference = now ?? Date()
         return Surface {
@@ -77,7 +77,7 @@ struct LogbookView: View {
                             LogbookRow(
                                 entry: entry, row: LogText.row(for: entry, now: reference),
                                 selected: entry.id == model.selectedEntryID, showsRule: index > 0,
-                                focused: focus == "list" || forced == "list",
+                                focused: (focus == "list" && FocusVisibility.shared.keyboard) || forced == "list",
                                 select: { model.selectedEntryID = entry.id; focus = "list" },
                                 open: { model.open(entry: entry) }
                             )

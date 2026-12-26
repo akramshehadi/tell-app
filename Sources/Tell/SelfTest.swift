@@ -44,11 +44,21 @@ enum SelfTest {
             try? await Task.sleep(nanoseconds: 400_000_000)
             report["ax_" + key] = SelfTestProbes.summary(SelfTestProbes.nodes(in: model.mainWindow))
         }
+        // SwiftUI rebuilds the menu bar when the screen changes and brings an empty Format menu back with it.
+        let expectedMenus = ["Tell", "File", "Edit", "View", "Test", "Window", "Help"]
+        var menuChecks: [String: [String]] = [:]
+        func checkMenus(_ when: String) async {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            let titles = SelfTestProbes.visibleMenuTitles()
+            menuChecks[when] = titles
+            if titles != expectedMenus, problem == nil { problem = "Menu bar after \(when): \(titles.joined(separator: ", "))" }
+        }
         report["menus"] = SelfTestProbes.menuDump()
         report["contrast"] = SelfTestProbes.contrast()
         _ = await wait(5) { model.mainWindow != nil }
         try? await Task.sleep(nanoseconds: 500_000_000)
         await probeTree("bench")
+        await checkMenus("launch")
         report["specFieldLabels"] = SelfTestProbes.fieldLabels(in: model.mainWindow)
 
         // Presses through the accessibility tree, the way VoiceOver does, and checks that the model followed.
@@ -72,6 +82,7 @@ enum SelfTest {
         presses["Begin"] = await press("Begin") && model.screen == .tell
         if !(await wait(5) { model.stage.hasWindow }) { problem = "The stage never reached a window." }
         await probeTree("tell")
+        await checkMenus("test screen")
         if quick { problem = "quick" }
         // Round 1 is played and answered by pressing the buttons.
         for (label, stimulus) in [("Play A", Stimulus.a), ("Play B", .b), ("Play X", .x)] where problem == nil {
@@ -101,6 +112,7 @@ enum SelfTest {
         }
         model.revealSkipRequested += 1
         await probeTree("tellResult")
+        await checkMenus("result screen")
         var newTestAttempts = 0
         while !SelfTestProbes.nodes(in: model.mainWindow).contains(where: { $0.label == "New test" }), newTestAttempts < 20 {
             newTestAttempts += 1
@@ -143,6 +155,7 @@ enum SelfTest {
         // Logbook: open, delete the selected entry, undo it.
         model.show(.logbook)
         await probeTree("logbook")
+        await checkMenus("logbook")
         let before = model.logbook.entries.count
         report["logbookEntries"] = before
         if model.selectedEntryID == nil { model.moveSelection(by: 1) }
@@ -152,6 +165,7 @@ enum SelfTest {
         model.undo()
         report["deleteUndo"] = ["before": before, "afterDelete": afterDelete, "afterUndo": model.logbook.entries.count]
 
+        report["menuTitles"] = menuChecks
         report["accessibilityPresses"] = presses
         report["roundsCompleted"] = answered
         report["tellScreen"] = tellScreen

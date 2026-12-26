@@ -25,7 +25,7 @@ struct LogbookRow: View {
             .simultaneousGesture(TapGesture().onEnded(select))
             .simultaneousGesture(TapGesture(count: 2).onEnded(open))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(row.date), \(row.result), \(row.specA), \(row.specB), \(row.count)")
+            .accessibilityLabel("\(row.date), \(row.result), \(row.specA), \(row.specB), \(row.count)\(row.luck.isEmpty ? "" : ", by luck alone \(row.luck)")")
             .accessibilityValue(selected ? "Selected" : "")
             .accessibilityHint("Opens the result.")
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
@@ -37,40 +37,55 @@ struct LogbookRow: View {
         let main = selected ? theme.bg : theme.ink
         let sub = selected ? theme.bg.opacity(0.78) : theme.mute
         let x = { (column: Int) -> CGFloat in grid.x(column) - grid.margin + Self.overhang }
-        let spec = 3 * grid.pitch - 16
-        let (resultText, resultSize) = Self.fitBold(row.result, size: 16, avail: grid.w(2) - 8)
-        let date = fitLine(row.date, size: 11, avail: 2 * grid.pitch - 12, floor: 9.5)
-        let count = fitLine(row.count, size: 11, avail: grid.pitch - 10)
-        let specA = fitLine(row.specA, size: 10.5, avail: spec, floor: 9.5)
-        let specB = fitLine(row.specB, size: 10.5, avail: spec, floor: 9.5)
+        let marker: CGFloat = 16
+        let specWidth = grid.w(4) - marker
+        let (resultText, resultSize) = Self.fitBold(row.result, size: 16, avail: grid.w(3) - 8)
+        // A date that does not fit one line breaks after the day instead of losing its middle.
+        let dateWidth = grid.w(2) - 4
+        let dateLines: [String] = {
+            guard textWidth(row.date, nsMono(11)) > dateWidth, let comma = row.date.range(of: ", ") else { return [row.date] }
+            return [String(row.date[..<comma.lowerBound]), String(row.date[comma.upperBound...])]
+        }()
+        let dateFit = fitLine(dateLines[0], size: 11, avail: dateWidth, floor: 9.5)
+        let count = fitLine(row.count, size: 11, avail: grid.w(2) - 4)
+        let specA = Self.fitSpec(row.specA, avail: specWidth)
+        let specB = Self.fitSpec(row.specB, avail: specWidth)
 
         return ZStack(alignment: .topLeading) {
             if selected {
                 rect(0, 0, grid.content + 2 * Self.overhang, Self.height, theme.ink)
                 if focused {
-                    Rectangle().strokeBorder(theme.accent, lineWidth: 2)
+                    Rectangle().strokeBorder(theme.ink, lineWidth: 2)
                         .frame(width: grid.content + 2 * Self.overhang + 8, height: Self.height + 8)
                         .offset(x: -4, y: -4).accessibilityHidden(true)
                 }
             } else if showsRule {
                 rect(Self.overhang, 0, grid.content, 1, theme.hair)
             }
-            cap(date.text, mono(date.size), size: date.size, color: sub, x: x(1), base: 33)
+            ForEach(dateLines.indices, id: \.self) { line in
+                let fit = line == 0 ? dateFit : fitLine(dateLines[line], size: dateFit.size, avail: dateWidth, floor: 9.5)
+                cap(fit.text, mono(fit.size), size: fit.size, color: sub, x: x(1), base: dateLines.count > 1 ? 25 + CGFloat(line) * 18 : 33)
+            }
             cap(resultText, HN.f("Bold", resultSize), size: resultSize, color: main, x: x(3), base: 34, tracking: -0.2)
-            cap(specA.text, mono(specA.size), size: specA.size, color: main, x: x(5), base: 33)
-            cap(specB.text, mono(specB.size), size: specB.size, color: main, x: x(8), base: 33)
-            cap(count.text, mono(count.size), size: count.size, color: main, x: x(11), base: 33)
-            cap(row.p, mono(11, .medium), size: 11, color: main, x: x(12), base: 33, width: grid.w(1), trailing: true)
+            cap("A", mono(specA.size, .medium), size: specA.size, color: sub, x: x(6), base: 25)
+            cap(specA.text, mono(specA.size), size: specA.size, color: main, x: x(6) + marker, base: 25)
+            cap("B", mono(specB.size, .medium), size: specB.size, color: sub, x: x(6), base: 43)
+            cap(specB.text, mono(specB.size), size: specB.size, color: main, x: x(6) + marker, base: 43)
+            cap(count.text, mono(count.size), size: count.size, color: main, x: x(10), base: 33)
+            cap(row.luck, mono(11, .medium), size: 11, color: main, x: x(12), base: 33, width: grid.w(1), trailing: true)
         }
     }
 
-    /// The largest Bold, down to 12.5 pt, that fits; then cut with an ellipsis.
+    /// A spec on one line: shrunk a little, then cut at its end, never in the middle.
+    private static func fitSpec(_ text: String, avail: CGFloat) -> (text: String, size: CGFloat) {
+        let size = fitMono(text, size: 10.5, avail: avail, floor: 9.5)
+        return (tailTruncated(text, nsMono(size), to: avail), size)
+    }
+
+    /// The largest Bold, down to 11 pt, that fits. A result is never cut: the column is wide enough for every one.
     private static func fitBold(_ text: String, size: CGFloat, avail: CGFloat) -> (String, CGFloat) {
         var fitted = size
-        while fitted > 12.5, hnWidth(text, "HelveticaNeue-Bold", fitted, tracking: -0.2) > avail { fitted -= 0.5 }
-        guard hnWidth(text, "HelveticaNeue-Bold", fitted, tracking: -0.2) > avail else { return (text, fitted) }
-        var kept = text
-        while kept.count > 1, hnWidth(kept + "\u{2026}", "HelveticaNeue-Bold", fitted, tracking: -0.2) > avail { kept.removeLast() }
-        return (kept + "\u{2026}", fitted)
+        while fitted > 11, hnWidth(text, "HelveticaNeue-Bold", fitted, tracking: -0.2) > avail { fitted -= 0.5 }
+        return (text, fitted)
     }
 }

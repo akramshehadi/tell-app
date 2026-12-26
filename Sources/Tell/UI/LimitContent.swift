@@ -17,7 +17,7 @@ struct LimitContent: View {
         let grid = page.grid
         let size = layout.headlineSize
         let line = Text(
-            "\(Text(summary.headline).foregroundColor(theme.ink))\(Text(".").foregroundColor(theme.accent))")
+            "\(Text(summary.headline).foregroundColor(theme.ink))\(Text(".").foregroundColor(summary.outcome == .ceiling ? theme.ink : theme.accent))")
         Surface {
             cap(
                 line.font(HN.f("Bold", size)).tracking(LimitLayout.tracking(for: size)), size: size, x: grid.x(1),
@@ -34,10 +34,12 @@ struct LimitContent: View {
     }
 
     private var figures: [Figure] {
+        // Without a milliseconds cell the three that remain take the width, rather than leave the fourth empty.
+        let wide = summary.millisecondsCell == nil
         var cells = [
-            Figure(label: "Rounds", value: "\(result.trials)", column: 1, span: 3),
-            Figure(label: "Reversals", value: "\(result.reversals)", column: 4, span: 3),
-            Figure(label: "Threshold", value: summary.thresholdValue, unit: summary.thresholdUnit, column: 7, span: 3),
+            Figure(label: "Rounds", value: "\(result.trials)", column: 1, span: wide ? 4 : 3),
+            Figure(label: "Reversals", value: "\(result.reversals)", column: wide ? 5 : 4, span: wide ? 4 : 3),
+            Figure(label: "Threshold", value: summary.thresholdValue, unit: summary.thresholdUnit, column: wide ? 9 : 7, span: wide ? 4 : 3),
         ]
         if let milliseconds = summary.millisecondsCell {
             let parts = milliseconds.split(separator: " ", maxSplits: 1).map(String.init)

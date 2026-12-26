@@ -71,6 +71,7 @@ struct SpecFieldView: View {
         let fieldX = letterX + (fieldW + Grid.gutter) / 5
         let on = focused || forced == "spec\(letter)"
         let up = -lift
+        let twoLines = SpecNSTextField.needsSecondLine(text, width: fieldW)
         Surface {
             cap(
                 letter, HN.f("Bold", size), size: size, color: theme.ink, x: letterX, base: 186 + up, tracking: -2,
@@ -81,10 +82,10 @@ struct SpecFieldView: View {
                 text: $text, label: "Spec \(letter)", hint: "An animation to compare, such as a spring or a cubic bezier.",
                 onFocusChange: onFocusChange, onReturn: onReturn, onPasteLines: onPasteLines
             )
-            .frame(width: fieldW, height: 20)
-            .offset(x: fieldX, y: 138 + up - 15)
+            .frame(width: fieldW, height: twoLines ? 34 : 20)
+            .offset(x: fieldX, y: 138 + up - (twoLines ? 28 : 15))
             rect(fieldX, 148 + up, fieldW, on ? 2 : 1, on ? theme.accent : theme.ink)
-            if forced == "spec\(letter)" { rect(fieldX + textWidth(text, nsMono(14, .medium)) + 1, 124 + up, 2, 18, theme.accent) }
+            if forced == "spec\(letter)" && !twoLines { rect(fieldX + textWidth(text, nsMono(14, .medium)) + 1, 124 + up, 2, 18, theme.accent) }
             statusLine(fieldX: fieldX, up: up)
         }
     }
