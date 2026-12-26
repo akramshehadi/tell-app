@@ -41,11 +41,13 @@ Read this first after any restart. Continue from "Next", do not start over.
 
 ## Next
 
-Round 2 is done and committed. Verified by me: clean build with no warnings, 183 core tests pass, self-test passes, 65 snapshots with an empty layout report, and a hand pass in the real app (first launch, a full 12-round test won 12 of 12, Make It Harder, Logbook open and back, Copy Result, Run again, Help, About).
+STOPPED HERE on 2026-12-26 because the usage limit was reached. Round 2 is committed (27dfa20). Round 3 was started and is not finished.
 
-1. Round 3: fix rows 60 to 64 in `ISSUES.md` (parser drops modifiers, overshoot bleeds off the plate, Replay Reveal off in an open Logbook entry, Bench chart cuts the longer motion, small visual points). Fresh hand test, break attempts, perf, two fresh reviewers, a fresh `implementer`, my own check, commit.
+Round 3 so far: break tests in the real app found rows 65 to 67. Bad specs, a zero and a huge duration, key mashing in a test and Esc during a 27 s play all behaved without a crash or stuck state. Two reviewers (designer, first-time user) were started on `scratch/snap9` and stopped before reporting, so their reviews must be run again.
+
+1. Round 3: run the two reviews again, then give a fresh `implementer` rows 60 to 67 plus the review findings. Still to hand test in round 3: quit during a test and relaunch, light mode, full screen and a huge window, perf survey. Verify, commit.
 2. Rounds 4 and 5 at least, each a full pass, until one round finds no functional bug and no embarrassing visual flaw.
-3. Deliver: clean-checkout build, README, NEEDS_HUMAN.md, final screenshots of the real app.
+3. Deliver: clean-checkout build, README.md (not written yet), NEEDS_HUMAN.md, final screenshots of the real app.
 
 ## Known issues
 
