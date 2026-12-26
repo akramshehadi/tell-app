@@ -1,13 +1,13 @@
 import SwiftUI
 import TellCore
 
-/// One ruled row of the Logbook. The row is drawn in a frame `overhang` wider than the table on each side, which
-/// leaves room for the focus ring outside the margins; the selected bar itself stops at the margins, and the text
-/// sits `pad` inside the table so it never touches the bar's edge.
+/// One ruled row of the Logbook. The text sits on the grid, flush with the title above it. The selected bar reaches
+/// `pad` past the margins on each side so the text never touches its edge, and the row's frame is `overhang` wider
+/// than the table on each side to leave room for the focus ring outside the bar.
 struct LogbookRow: View {
     static let height: CGFloat = 56
-    static let overhang: CGFloat = 12
     static let pad: CGFloat = 12
+    static let overhang: CGFloat = pad + 4
 
     @Environment(\.theme) private var theme
     @Environment(\.page) private var page
@@ -38,7 +38,7 @@ struct LogbookRow: View {
         let grid = page.grid
         let main = selected ? theme.bg : theme.ink
         let sub = selected ? theme.bg.opacity(0.78) : theme.mute
-        let x = { (column: Int) -> CGFloat in grid.x(column) - grid.margin + Self.overhang + Self.pad }
+        let x = { (column: Int) -> CGFloat in grid.x(column) - grid.margin + Self.overhang }
         let marker: CGFloat = 16
         let specWidth = grid.w(5) - marker - Self.pad
         let (resultText, resultSize) = Self.fitBold(row.result, size: 16, avail: grid.w(3) - 8)
@@ -55,11 +55,11 @@ struct LogbookRow: View {
 
         return ZStack(alignment: .topLeading) {
             if selected {
-                rect(Self.overhang, 0, grid.content, Self.height, theme.ink)
+                rect(Self.overhang - Self.pad, 0, grid.content + 2 * Self.pad, Self.height, theme.ink)
                 if focused {
                     Rectangle().strokeBorder(theme.ink, lineWidth: 2)
-                        .frame(width: grid.content + 8, height: Self.height + 8)
-                        .offset(x: Self.overhang - 4, y: -4).accessibilityHidden(true)
+                        .frame(width: grid.content + 2 * Self.pad + 8, height: Self.height + 8)
+                        .offset(x: Self.overhang - Self.pad - 4, y: -4).accessibilityHidden(true)
                 }
             } else if showsRule {
                 rect(Self.overhang, 0, grid.content, 1, theme.hair)
@@ -73,8 +73,8 @@ struct LogbookRow: View {
             cap(specA.text, mono(specA.size), size: specA.size, color: main, x: x(6) + marker, base: 25)
             cap("B", mono(specB.size, .medium), size: specB.size, color: sub, x: x(6), base: 43)
             cap(specB.text, mono(specB.size), size: specB.size, color: main, x: x(6) + marker, base: 43)
-            cap(count.text, mono(count.size), size: count.size, color: main, x: x(11) - Self.pad - Grid.gutter, base: 33)
-            cap(row.chance, mono(11, .medium), size: 11, color: main, x: x(12) - 2 * Self.pad, base: 33, width: grid.w(1), trailing: true)
+            cap(count.text, mono(count.size), size: count.size, color: main, x: x(11) - Grid.gutter, base: 33)
+            cap(row.chance, mono(11, .medium), size: 11, color: main, x: x(12), base: 33, width: grid.w(1), trailing: true)
         }
     }
 

@@ -77,8 +77,8 @@ struct RevealLayout {
         headlineSize = size
         headlineBase = lerp(66, 72, t) + size * 0.714
         noteSize = lerp(14, 18, t)
-        noteBase = headlineBase + size * 0.21 + lerp(10, 22, t)
-        tableY = (hasNote ? noteBase + lerp(12, 28, t) : headlineBase + size * 0.21 + lerp(22, 36, t))
+        noteBase = headlineBase + size * 0.21 + lerp(14, 22, t)
+        tableY = (hasNote ? noteBase + lerp(20, 30, t) : headlineBase + size * 0.21 + lerp(22, 36, t))
         tableHeight = lerp(70, 82, t)
         plateLabelBase = tableY + tableHeight + lerp(26, 38, t) + extra * 0.05
         aY = plateLabelBase + lerp(28, 42, t) + extra * 0.05
@@ -101,6 +101,16 @@ struct RevealLayout {
 final class PlateCache {
     private var key: (UUID, CGFloat)?
     private var plate: PlateGeometry?
+    private var reachKey: UUID?
+    private var reachValue = 1.0
+
+    /// How far past its end the motions go. Scanning for the peak is as slow as the plate, so it is kept per entry too.
+    func reach(id: UUID, a: MotionSpec, b: MotionSpec) -> Double {
+        if reachKey == id { return reachValue }
+        reachValue = PlateGeometry.reach(a: a, b: b)
+        reachKey = id
+        return reachValue
+    }
 
     func plate(id: UUID, a: MotionSpec, b: MotionSpec, travel: CGFloat) -> PlateGeometry {
         if let key, key == (id, travel), let plate { return plate }
@@ -112,16 +122,17 @@ final class PlateCache {
 }
 
 /// Where the plate's rails sit: from clear of the A and B letters to clear of the End label, so the plate spans
-/// the grid's full width whatever the window.
+/// the grid's full width whatever the window. A motion that overshoots its end gets a shorter span (`reach` above 1),
+/// so its farthest exposure lands where End would have been and never past the right margin.
 struct PlateAxis {
     let x0: CGFloat
     let travel: CGFloat
     var x1: CGFloat { x0 + travel }
 
-    init(page: Page) {
+    init(page: Page, reach: Double = 1) {
         let grid = page.grid
         x0 = grid.x(1) + 152
-        travel = max(120, grid.right - 40 - x0)
+        travel = max(120, grid.right - 40 - x0) / CGFloat(max(reach, 1))
     }
 
     func x(_ offset: Double) -> CGFloat { x0 + CGFloat(offset) }

@@ -27,6 +27,8 @@ final class StageController {
     @ObservationIgnored var objectColor: NSColor = .controlAccentColor { didSet { view?.configurationChanged() } }
     @ObservationIgnored var objectCornerRadius: CGFloat = 0 { didSet { view?.configurationChanged() } }
     @ObservationIgnored var objectSize: CGFloat = 96 { didSet { view?.configurationChanged() } }
+    /// How far past its end the moving motion goes, as a multiple of the travel; the travel shrinks to keep that peak on the stage.
+    @ObservationIgnored var reach = 1.0 { didSet { view?.configurationChanged() } }
     @ObservationIgnored var accessibilityState = "Idle"
 
     var hasWindow: Bool { view?.window != nil }
@@ -63,18 +65,15 @@ final class StageController {
 /// Where the stimulus object sits and how far it travels inside a stage of a given size. The stage view
 /// draws with it and the Bench uses it to size the pixel-resolution warning without a stage on screen.
 enum StageGeometry {
-    static let slideMargin = 152.0
-    static let maxSlideTravel = 800.0
-
     struct Layout { var objectSize: CGSize; var center: CGPoint; var travel: CGFloat }
 
-    static func layout(stimulus: StimulusKind, size: CGSize, objectSize: CGFloat) -> Layout {
+    static func layout(stimulus: StimulusKind, size: CGSize, objectSize: CGFloat, reach: Double = 1) -> Layout {
         switch stimulus {
         case .slide:
-            let travel = max(0, min(size.width - 2 * slideMargin, maxSlideTravel))
+            let slide = StageTravel.slide(width: size.width, objectSize: objectSize, reach: reach)
             return Layout(
                 objectSize: CGSize(width: objectSize, height: objectSize),
-                center: CGPoint(x: (size.width - travel) / 2, y: size.height / 2), travel: travel)
+                center: CGPoint(x: slide.start, y: size.height / 2), travel: slide.travel)
         case .sheet:
             let sheet = CGSize(width: size.width * 0.62, height: size.height * 0.78)
             return Layout(objectSize: sheet, center: CGPoint(x: size.width / 2, y: sheet.height / 2), travel: sheet.height)
@@ -213,7 +212,8 @@ final class StageNSView: NSView {
     /// Re-reads stimulus and appearance from the controller and lays the object out at its current progress.
     fileprivate func configurationChanged() {
         guard let controller else { return }
-        let geometry = StageGeometry.layout(stimulus: controller.stimulus, size: bounds.size, objectSize: controller.objectSize)
+        let geometry = StageGeometry.layout(
+            stimulus: controller.stimulus, size: bounds.size, objectSize: controller.objectSize, reach: controller.reach)
         let objectSize = geometry.objectSize
         let center = geometry.center
         travel = geometry.travel

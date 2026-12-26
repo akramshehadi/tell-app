@@ -19,8 +19,9 @@ enum SwiftUIDialect {
             let rest = text[match.range.upperBound...]
             let next = rest.first { !$0.isWhitespace }
             guard accepts(name: name, prefix: prefix, followedByParen: next == "(") else { continue }
-            let arguments = try argumentText(after: rest)
-            return try build(name: name, prefix: prefix, arguments: arguments)
+            let (arguments, remainder) = try argumentText(after: rest)
+            let built = try build(name: name, prefix: prefix, arguments: arguments)
+            return ParsedSpec(spec: built.spec, dialect: built.dialect, note: ignoredNote(after: remainder))
         }
         return nil
     }
@@ -35,25 +36,50 @@ enum SwiftUIDialect {
         }
     }
 
-    /// The text between the parentheses that follow the name, or nil when there are none.
-    private static func argumentText(after rest: Substring) throws -> String? {
+    /// The text between the parentheses that follow the name (nil when there are none), and what comes after them.
+    private static func argumentText(after rest: Substring) throws -> (content: String?, remainder: Substring) {
         let trimmed = rest.drop { $0.isWhitespace }
-        guard trimmed.first == "(" else { return nil }
+        guard trimmed.first == "(" else { return (nil, trimmed) }
         var depth = 0
         var content = ""
-        for character in trimmed {
+        var index = trimmed.startIndex
+        while index < trimmed.endIndex {
+            let character = trimmed[index]
+            index = trimmed.index(after: index)
             if character == "(" {
                 depth += 1
                 if depth == 1 { continue }
             } else if character == ")" {
                 depth -= 1
-                if depth == 0 { return content }
+                if depth == 0 { return (content, trimmed[index...]) }
             }
             content.append(character)
         }
         throw SpecParseError(
             message: "The parentheses in that animation do not match.",
             suggestion: SpecParser.defaultSuggestion)
+    }
+
+    private static let modifier = Pattern.make(#"^\s*\.\s*([A-Za-z_][A-Za-z0-9_]*)"#)
+
+    /// Modifiers chained onto the animation, such as `.delay(0.2).speed(2)`, change its timing in ways Tell does not play.
+    private static func ignoredNote(after remainder: Substring) -> String? {
+        var names: [String] = []
+        var tail = remainder
+        while case let text = String(tail), let match = modifier.first(in: text), let name = match.group(1) {
+            if !names.contains(name) { names.append(name) }
+            tail = text[match.range.upperBound...]
+            if let call = try? argumentText(after: tail) { tail = call.remainder }
+        }
+        if !names.isEmpty {
+            let list = names.map { "." + $0 }
+            let joined = list.count == 1 ? list[0] : list.dropLast().joined(separator: ", ") + " and " + list[list.count - 1]
+            return "Ignores \(joined)."
+        }
+        if let first = tail.first(where: { !$0.isWhitespace }), first.isLetter || first.isNumber {
+            return "Ignores the text after the animation."
+        }
+        return nil
     }
 
     private struct Arguments {
@@ -110,10 +136,10 @@ enum SwiftUIDialect {
             try rejectPositional(args, call: name)
             let duration = args.values["duration"] ?? 0.35
             switch name {
-            case "easeIn": spec = try SpecChecks.bezier(0.42, 0, 1, 1, duration: duration)
-            case "easeOut": spec = try SpecChecks.bezier(0, 0, 0.58, 1, duration: duration)
-            case "easeInOut": spec = try SpecChecks.bezier(0.42, 0, 0.58, 1, duration: duration)
-            default: spec = .linear(duration: try SpecChecks.seconds(duration, name: "duration"))
+            case "easeIn": spec = try SpecChecks.bezier(0.42, 0, 1, 1, duration: duration, suggestion: SpecChecks.secondsSuggestion)
+            case "easeOut": spec = try SpecChecks.bezier(0, 0, 0.58, 1, duration: duration, suggestion: SpecChecks.secondsSuggestion)
+            case "easeInOut": spec = try SpecChecks.bezier(0.42, 0, 0.58, 1, duration: duration, suggestion: SpecChecks.secondsSuggestion)
+            default: spec = .linear(duration: try SpecChecks.seconds(duration, name: "duration", suggestion: SpecChecks.secondsSuggestion))
             }
         default:
             let args = try parseArguments(content, call: name, allowed: ["duration"])
@@ -123,9 +149,9 @@ enum SwiftUIDialect {
                     suggestion: ".timingCurve(0.4, 0, 0.2, 1, duration: 0.3)")
             }
             let p = args.positional
-            spec = try SpecChecks.bezier(p[0], p[1], p[2], p[3], duration: args.values["duration"] ?? 0.35)
+            spec = try SpecChecks.bezier(p[0], p[1], p[2], p[3], duration: args.values["duration"] ?? 0.35, suggestion: SpecChecks.secondsSuggestion)
         }
-        return ParsedSpec(spec: spec, dialect: .swiftUI, note: nil)
+        return ParsedSpec(spec: spec, dialect: .swiftUI)
     }
 
     private static func rejectPositional(_ args: Arguments, call: String) throws {
@@ -157,14 +183,14 @@ enum SwiftUIDialect {
             return try SpecChecks.physicalSpring(mass: args.values["mass"] ?? 1, stiffness: stiffness, damping: damping)
         }
         if responseFamily {
-            let response = try SpecChecks.seconds(args.values["response"] ?? partial.0, name: "response")
+            let response = try SpecChecks.seconds(args.values["response"] ?? partial.0, name: "response", suggestion: SpecChecks.responseSuggestion)
             let ratioName = args.has("dampingRatio") ? "dampingRatio" : "dampingFraction"
             let ratio = try SpecChecks.dampingRatio(
                 args.values["dampingFraction"] ?? args.values["dampingRatio"] ?? partial.1, name: ratioName)
             return .spring(response: response, dampingRatio: ratio)
         }
         if durationFamily {
-            let duration = try SpecChecks.seconds(args.values["duration"] ?? 0.5, name: "duration")
+            let duration = try SpecChecks.seconds(args.values["duration"] ?? 0.5, name: "duration", suggestion: SpecChecks.secondsSuggestion)
             return .spring(response: duration, dampingRatio: try SpecChecks.ratio(bounce: args.values["bounce"] ?? 0, name: "bounce"))
         }
         return .spring(response: bare.0, dampingRatio: bare.1)
@@ -172,7 +198,7 @@ enum SwiftUIDialect {
 
     /// Values come from Apple's own presets so they track the OS.
     private static func preset(_ name: String, _ args: Arguments) throws -> MotionSpec {
-        let duration = try SpecChecks.seconds(args.values["duration"] ?? 0.5, name: "duration")
+        let duration = try SpecChecks.seconds(args.values["duration"] ?? 0.5, name: "duration", suggestion: SpecChecks.secondsSuggestion)
         let extra = args.values["extraBounce"] ?? 0
         let spring: Spring
         switch name {
@@ -181,7 +207,7 @@ enum SwiftUIDialect {
         default: spring = .bouncy(duration: duration, extraBounce: extra)
         }
         return .spring(
-            response: try SpecChecks.seconds(spring.response, name: "The response these values give"),
+            response: try SpecChecks.seconds(spring.response, name: "The response these values give", suggestion: SpecChecks.responseSuggestion),
             dampingRatio: try SpecChecks.dampingRatio(spring.dampingRatio, name: "The damping ratio these values give"))
     }
 }

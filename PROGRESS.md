@@ -41,7 +41,7 @@ Read this first after any restart. Continue from "Next", do not start over.
 
 ## Next
 
-Resumed on 2026-12-26. The user came back, opened the app and found Begin grey (row 68). Fixed and committed: the Bench opens on the first example whenever nothing is saved (D18). 186 tests pass. Round 3 is still not finished.
+Resumed on 2026-12-26. The user came back, opened the app and found Begin grey (row 68). Fixed and committed: the Bench opens on the first example whenever nothing is saved (D18). 186 tests pass. Rows 60 to 67 are fixed, verified in the real app and committed. 208 tests pass. Round 3 still owes the two reviews and the hand tests.
 
 Rule for every test launch: pass `-TellDataDirectory` with a path inside the project. A plain launch writes to the user's `~/Library/Application Support/Tell/`. That folder holds one Logbook entry from a Phase 3 hand test. It is not the user's and was left in place because deleting it needs their consent.
 

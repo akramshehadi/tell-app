@@ -12,6 +12,7 @@ extension AppModel {
         selectedEntryID = entry.id
         openedEntry = entry
         screen = .logbook
+        revealAnimates = false
         revealToken += 1
     }
 

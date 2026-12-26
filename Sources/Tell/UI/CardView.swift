@@ -37,7 +37,7 @@ struct CardView: View {
     @ViewBuilder private func content(page: Page) -> some View {
         switch entry.kind {
         case let .tell(a, b, aText, bText, result):
-            let axis = PlateAxis(page: page)
+            let axis = PlateAxis(page: page, reach: PlateGeometry.reach(a: a, b: b))
             let plate = PlateGeometry(a: a, b: b, exposureCount: 14, travel: Double(axis.travel))
             let clock = RevealClock(window: plate.window, rounds: result.rounds)
             let headline = Headline(verdict: result.verdict, width: page.grid.content, rounds: result.rounds)

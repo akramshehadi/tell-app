@@ -29,7 +29,10 @@ extension AppModel {
         case 125: moveSelection(by: 1)
         case 53 where canCloseEntry: closeEntry()
         case 51, 117: deleteSelected()
-        default: return false
+        default:
+            // A replay in an opened entry is skipped by any other key, as on a result screen.
+            guard revealRunning, openedEntry != nil else { return false }
+            revealSkipRequested += 1
         }
         return true
     }

@@ -64,7 +64,7 @@ struct LogbookView: View {
             ForEach(columns.indices, id: \.self) { index in
                 let column = columns[index]
                 label(
-                    column.0, theme, x: grid.x(column.1) + (column.1 == 11 ? -Grid.gutter : (column.2 ? -LogbookRow.pad : LogbookRow.pad)), base: 196, size: 9.5,
+                    column.0, theme, x: grid.x(column.1) - (column.1 == 11 ? Grid.gutter : 0), base: 196, size: 9.5,
                     width: column.2 ? grid.w(1) : nil, trailing: column.2)
             }
             rect(grid.margin, listTop - 1, grid.content, 1, theme.ink)

@@ -7,12 +7,10 @@ struct BenchPlot: View {
     @Environment(\.theme) private var theme
     @Environment(\.page) private var page
 
-    static let tMax = 0.68
-    static let pMax = 1.14
-
     let a: MotionSpec
     let b: MotionSpec?
     let gap: Gap?
+    let scale: ChartScale
     let layout: BenchLayout
     let mode: TestMode
 
@@ -23,27 +21,29 @@ struct BenchPlot: View {
         let grid = page.grid
         let yT = layout.plotTop, yB = layout.plotBottom
         let x0 = grid.margin, x1 = grid.right
-        let X: (Double) -> CGFloat = { t in x0 + CGFloat(t / Self.tMax) * (x1 - x0) }
-        let Y: (Double) -> CGFloat = { p in yB - CGFloat(p / Self.pMax) * (yB - yT) }
+        let X: (Double) -> CGFloat = { t in x0 + CGFloat(t / scale.tMax) * (x1 - x0) }
+        let Y: (Double) -> CGFloat = { p in yB - CGFloat((p - scale.pMin) / (scale.pMax - scale.pMin)) * (yB - yT) }
         Surface {
             rect(grid.margin, layout.ruleTop, grid.content, 1, theme.ink)
             label(mode == .tell ? "Both motions" : "This motion", theme, x: grid.x(1), base: layout.ruleTop + 22, size: 10, color: theme.ink, bold: true)
             label("Progress against time", theme, x: grid.x(3), base: layout.ruleTop + 22, size: 10)
             legend(grid)
             canvas { context, _ in
-                for ms in stride(from: 0, through: 600, by: 100) {
-                    let x = X(Double(ms) / 1000)
+                for tick in scale.ticks {
+                    let x = X(tick)
                     context.stroke(seg(x, yT, x, yB), with: .color(theme.hair), lineWidth: 1)
                     context.stroke(seg(x, yB, x, yB + 5), with: .color(theme.ink), lineWidth: 1)
                 }
-                context.stroke(
-                    seg(x0, Y(1), x1, Y(1)), with: .color(theme.faint), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                for level in [1.0] + (scale.pMin < 0 ? [0.0] : []) {
+                    context.stroke(
+                        seg(x0, Y(level), x1, Y(level)), with: .color(theme.faint), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                }
                 context.stroke(seg(x0, yB, x1, yB), with: .color(theme.ink), lineWidth: 1)
                 func curve(_ spec: MotionSpec) -> Path {
                     var path = Path()
-                    let steps = 220
+                    let steps = ChartScale.samples
                     for step in 0...steps {
-                        let t = Self.tMax * Double(step) / Double(steps)
+                        let t = scale.tMax * Double(step) / Double(steps)
                         let point = CGPoint(x: X(t), y: Y(spec.progress(at: t)))
                         if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
                     }
@@ -54,7 +54,7 @@ struct BenchPlot: View {
                         curve(b), with: .color(theme.ink), style: StrokeStyle(lineWidth: 2, lineJoin: .round, dash: [7, 5]))
                 }
                 context.stroke(curve(a), with: .color(theme.ink), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-                if showsB, let b, let gap, gap.time <= Self.tMax {
+                if showsB, let b, let gap, gap.time <= scale.tMax {
                     let gx = X(gap.time)
                     let ya = Y(a.progress(at: gap.time)), yb = Y(b.progress(at: gap.time))
                     context.stroke(
@@ -65,8 +65,8 @@ struct BenchPlot: View {
                     context.stroke(bracket, with: .color(theme.accent), lineWidth: 2)
                 }
             }
-            ticks(X: X, Y: Y)
-            if showsB, let gap, b != nil, gap.time <= Self.tMax {
+            ticks(scale: scale, X: X, Y: Y)
+            if showsB, let gap, b != nil, gap.time <= scale.tMax {
                 let words = String(format: "Furthest apart: %.1f%% of the travel at %d ms", gap.maxDifference * 100, Int((gap.time * 1000).rounded()))
                 let width = textWidth(words, NSFont(name: "HelveticaNeue-Bold", size: 13) ?? .boldSystemFont(ofSize: 13))
                 let gx = X(gap.time)
@@ -102,21 +102,26 @@ struct BenchPlot: View {
         }
     }
 
-    private func ticks(X: @escaping (Double) -> CGFloat, Y: @escaping (Double) -> CGFloat) -> some View {
+    private func ticks(scale: ChartScale, X: @escaping (Double) -> CGFloat, Y: @escaping (Double) -> CGFloat) -> some View {
         let base = layout.plotBottom + 20
         let right = page.grid.right
         return Surface {
-            ForEach(0..<7, id: \.self) { index in
-                let ms = index * 100
-                let x = X(Double(ms) / 1000)
-                let text = ms == 600 ? "600 ms" : "\(ms)"
+            ForEach(scale.ticks.indices, id: \.self) { index in
+                let x = X(scale.ticks[index])
+                let text = scale.label(forTick: index)
                 if index == 0 {
                     cap(text, mono(9.5), size: 9.5, color: theme.mute, x: x, base: base)
+                } else if index == scale.ticks.count - 1 {
+                    // The axis now ends on this tick, so its label ends there too instead of running past the margin.
+                    cap(text, mono(9.5), size: 9.5, color: theme.mute, x: x - 60, base: base, width: 60, trailing: true)
                 } else {
                     cap(text, mono(9.5), size: 9.5, color: theme.mute, x: x - 30, base: base, width: 60, centered: true)
                 }
             }
             cap("1.0", mono(9.5), size: 9.5, color: theme.mute, x: right - 40, base: Y(1) - 6, width: 40, trailing: true)
+            if scale.pMin < 0 {
+                cap("0", mono(9.5), size: 9.5, color: theme.mute, x: right - 40, base: Y(0) - 6, width: 40, trailing: true)
+            }
         }
         .accessibilityHidden(true)
     }

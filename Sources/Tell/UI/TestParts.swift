@@ -13,7 +13,8 @@ struct StageBand: View {
     var body: some View {
         let grid = page.grid
         let size = CGSize(width: grid.content, height: layout.stageHeight)
-        let geometry = StageGeometry.layout(stimulus: model.draft.stimulus, size: size, objectSize: Theme.objectSize)
+        let geometry = StageGeometry.layout(
+            stimulus: model.draft.stimulus, size: size, objectSize: Theme.objectSize, reach: model.stageReach)
         let y = layout.stageY, h = layout.stageHeight, cy = y + h / 2
         let x0 = grid.margin + geometry.center.x
         let travel = geometry.travel
@@ -30,10 +31,10 @@ struct StageBand: View {
                     context.stroke(seg(x - 12, cy, x + 12, cy), with: .color(theme.mute), lineWidth: 1)
                     context.stroke(Path(ellipseIn: CGRect(x: x - 8, y: cy - 8, width: 16, height: 16)), with: .color(theme.mute), lineWidth: 1)
                 }
-                for tick in 0...Int(travel / 10) {
-                    let x = x0 + CGFloat(tick) * 10
-                    let major = tick % 10 == 0
-                    context.stroke(seg(x, y + h, x, y + h + (major ? 12 : 5)), with: .color(major ? theme.ink : theme.mute), lineWidth: 1)
+                for tick in TravelRuler(travel: Double(travel)).ticks {
+                    let x = x0 + CGFloat(tick.offset)
+                    context.stroke(
+                        seg(x, y + h, x, y + h + (tick.isMajor ? 12 : 5)), with: .color(tick.isMajor ? theme.ink : theme.mute), lineWidth: 1)
                 }
             }
             StageRepresentable(controller: model.stage)
@@ -52,14 +53,12 @@ struct StageBand: View {
     }
 
     private func rulerLabels(x0: CGFloat, travel: CGFloat, base: CGFloat, grid: Grid) -> some View {
-        let count = Int(travel / 100)
-        return Surface {
+        Surface {
             label("Travel, pt", theme, x: grid.margin, base: base, size: 9.5)
-            ForEach(0...count, id: \.self) { index in
-                let last = index == count && Int(travel) % 100 == 0
+            ForEach(TravelRuler(travel: Double(travel)).labels, id: \.offset) { tick in
                 cap(
-                    last ? "\(Int(travel)) pt" : "\(index * 100)", mono(9.5), size: 9.5, color: theme.mute,
-                    x: x0 + CGFloat(index) * 100 - 30, base: base, width: 60, centered: true)
+                    tick.text, mono(9.5), size: 9.5, color: theme.mute, x: x0 + CGFloat(tick.offset) - 30, base: base, width: 60,
+                    centered: true)
             }
         }
         .accessibilityHidden(true)

@@ -21,7 +21,7 @@ struct StaircasePlot: View {
 
     /// A gridline this close to the threshold line is left out, with its figure, so the two never read as one.
     private func crowdsThreshold(_ y: CGFloat, _ thresholdY: CGFloat) -> Bool {
-        showsThreshold && abs(y - thresholdY) <= 11
+        showsThreshold && abs(y - thresholdY) <= 20
     }
 
     var body: some View {

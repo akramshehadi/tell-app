@@ -203,6 +203,61 @@ final class SpecParserTests: XCTestCase {
         XCTAssertTrue(result?.note?.contains("delay") == true)
     }
 
+    // MARK: Trailing modifiers
+
+    func testTrailingModifiersAreNamedInANote() {
+        let result = parsed(".spring(response: 0.35, dampingFraction: 0.8).delay(0.2).speed(2)")
+        assertSpring(result?.spec, response: 0.35, ratio: 0.8)
+        XCTAssertEqual(result?.note, "Ignores .delay and .speed.")
+        XCTAssertEqual(parsed(".easeInOut(duration: 0.3).repeatForever(autoreverses: false)")?.note, "Ignores .repeatForever.")
+        XCTAssertEqual(parsed(".smooth.repeatCount(3).delay(1).speed(2)")?.note, "Ignores .repeatCount, .delay and .speed.")
+        XCTAssertEqual(parsed("Animation.easeOut(duration: 0.3) . delay(0.1)")?.note, "Ignores .delay.")
+    }
+
+    func testModifiersInsideAWrapperAreNamedToo() {
+        let result = parsed(".animation(.spring(response: 0.4, dampingFraction: 0.7).delay(0.1), value: open)")
+        assertSpring(result?.spec, response: 0.4, ratio: 0.7)
+        XCTAssertEqual(result?.note, "Ignores .delay.")
+    }
+
+    func testOtherTrailingTextGetsAGenericNote() {
+        XCTAssertEqual(parsed(".spring(response: 0.35, dampingFraction: 0.8) then fade")?.note, "Ignores the text after the animation.")
+        XCTAssertEqual(parsed(".easeIn(duration: 0.3).foo(1)")?.note, "Ignores .foo.")
+    }
+
+    func testWrappersAndPlainAnimationsHaveNoNote() {
+        XCTAssertNil(parsed(".spring(response: 0.35, dampingFraction: 0.8)")?.note)
+        XCTAssertNil(parsed("withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { open.toggle() }")?.note)
+        XCTAssertNil(parsed(".animation(.easeInOut(duration: 0.3), value: open)")?.note)
+        XCTAssertNil(parsed(".smooth;")?.note)
+    }
+
+    // MARK: Limits
+
+    func testSpringThatSettlesInOverTenSecondsIsRejected() {
+        let slow = ".spring(response: 3, dampingFraction: 0.05)"
+        let error = failure(slow)
+        XCTAssertTrue(error?.message.contains("10 s") == true, error?.message ?? "")
+        XCTAssertTrue(error?.message.hasPrefix("That spring takes") == true, error?.message ?? "")
+        XCTAssertNotNil(error?.suggestion)
+        XCTAssertNotNil(failure(".interpolatingSpring(mass: 1, stiffness: 10, damping: 0.1)"))
+        XCTAssertNotNil(failure("{ type: \"spring\", stiffness: 10, damping: 0.05 }"))
+        XCTAssertNotNil(failure(".spring(duration: 4, bounce: 0.95)"))
+    }
+
+    func testSpringThatSettlesInTenSecondsOrLessIsAccepted() {
+        let result = parsed(".spring(response: 0.6, dampingFraction: 0.3)")
+        XCTAssertLessThanOrEqual(result?.spec.settlingDuration ?? 99, 10)
+    }
+
+    func testDurationErrorSuggestsADurationNotASpringResponse() {
+        XCTAssertEqual(failure("cubic-bezier(0.4, 0, 0.2, 1) 20s")?.suggestion, "Try a duration like 300ms.")
+        XCTAssertEqual(failure("linear 0ms")?.suggestion, "Try a duration like 300ms.")
+        XCTAssertEqual(failure(".easeInOut(duration: 40)")?.suggestion, "Try a duration like 0.3.")
+        XCTAssertEqual(failure(".spring(duration: 40, bounce: 0.2)")?.suggestion, "Try a duration like 0.3.")
+        XCTAssertEqual(failure(".spring(response: 40, dampingFraction: 0.8)")?.suggestion, "Try a value like 0.35.")
+    }
+
     // MARK: Errors
 
     func testErrorsAreSentencesWithSuggestions() {

@@ -47,10 +47,10 @@ public enum SpecParser {
         }
         if trimmed.isEmpty { throw unreadable }
 
-        if let result = try SwiftUIDialect.parse(trimmed) { return result }
-        if let result = try ObjectDialect.parse(trimmed) { return result }
-        if let result = try CSSDialect.parse(trimmed) { return result }
-        throw unreadable
+        let result = try SwiftUIDialect.parse(trimmed) ?? ObjectDialect.parse(trimmed) ?? CSSDialect.parse(trimmed)
+        guard let result else { throw unreadable }
+        _ = try SpecChecks.settles(result.spec)
+        return result
     }
 }
 
@@ -66,13 +66,30 @@ enum SpecChecks {
         return value
     }
 
-    static func seconds(_ value: Double, name: String) throws -> Double {
+    static let responseSuggestion = "Try a value like 0.35."
+    static let durationSuggestion = "Try a duration like 300ms."
+    static let secondsSuggestion = "Try a duration like 0.3."
+    static let longestSettling = 10.0
+
+    /// A spring's response and a curve's duration are both seconds, but only the first is a spring setting.
+    static func seconds(_ value: Double, name: String, suggestion: String = durationSuggestion) throws -> Double {
         guard value >= 0.01, value <= 10 else {
             throw SpecParseError(
                 message: "\(name) must be between 0.01 and 10 seconds.",
-                suggestion: "Try a value like 0.35.")
+                suggestion: suggestion)
         }
         return value
+    }
+
+    /// Durations stop at 10 seconds, and so does the time a spring takes to come to rest.
+    static func settles(_ spec: MotionSpec) throws -> MotionSpec {
+        guard case .spring = spec else { return spec }
+        let settling = spec.settlingDuration
+        guard settling > longestSettling else { return spec }
+        let took = settling > 30 ? "more than 30 s" : "\(Format.fixed(settling, 0)) s"
+        throw SpecParseError(
+            message: "That spring takes \(took) to settle, and the limit is 10 s.",
+            suggestion: "Try a shorter response or more damping.")
     }
 
     static func dampingRatio(_ value: Double, name: String) throws -> Double {
@@ -100,18 +117,20 @@ enum SpecChecks {
                 message: "mass, stiffness and damping must all be above 0.",
                 suggestion: "Try stiffness: 300, damping: 30")
         }
-        let response = try seconds(2 * Double.pi / (stiffness / mass).squareRoot(), name: "The response these values give")
+        let response = try seconds(2 * Double.pi / (stiffness / mass).squareRoot(), name: "The response these values give", suggestion: responseSuggestion)
         let ratio = try dampingRatio(damping / (2 * (stiffness * mass).squareRoot()), name: "The damping ratio these values give")
         return .spring(response: response, dampingRatio: ratio)
     }
 
-    static func bezier(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, duration: Double) throws -> MotionSpec {
+    static func bezier(
+        _ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, duration: Double, suggestion: String = durationSuggestion
+    ) throws -> MotionSpec {
         guard (0...1).contains(x1), (0...1).contains(x2) else {
             throw SpecParseError(
                 message: "The x control points of a curve must be between 0 and 1.",
                 suggestion: "Try cubic-bezier(0.4, 0, 0.2, 1) 300ms")
         }
-        return .bezier(x1: x1, y1: y1, x2: x2, y2: y2, duration: try seconds(duration, name: "The duration"))
+        return .bezier(x1: x1, y1: y1, x2: x2, y2: y2, duration: try seconds(duration, name: "The duration", suggestion: suggestion))
     }
 }
 

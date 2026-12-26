@@ -34,8 +34,8 @@ struct BenchView: View {
             } else {
                 limitDimension(grid, layout)
             }
-            if let a = analysis.specA {
-                BenchPlot(a: a, b: analysis.specB, gap: analysis.gap, layout: layout, mode: model.draft.mode)
+            if let a = analysis.specA, let scale = analysis.scale {
+                BenchPlot(a: a, b: analysis.specB, gap: analysis.gap, scale: scale, layout: layout, mode: model.draft.mode)
             }
             choices(grid, layout)
             sentence(grid, layout)
@@ -208,7 +208,8 @@ struct BenchView: View {
     private func belowPixel(_ analysis: BenchAnalysis) -> Bool {
         guard model.draft.mode == .tell, let gap = analysis.gap else { return false }
         let size = CGSize(width: page.grid.content, height: 200)
-        let layout = StageGeometry.layout(stimulus: model.draft.stimulus, size: size, objectSize: Theme.objectSize)
+        let layout = StageGeometry.layout(
+            stimulus: model.draft.stimulus, size: size, objectSize: Theme.objectSize, reach: analysis.reach)
         let scale = Double(NSScreen.main?.backingScaleFactor ?? 2)
         return GapAnalysis.isBelowDisplayResolution(gap, travelPoints: Double(layout.travel), scale: scale)
     }

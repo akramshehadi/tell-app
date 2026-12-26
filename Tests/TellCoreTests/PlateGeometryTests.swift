@@ -58,6 +58,32 @@ final class PlateGeometryTests: XCTestCase {
         XCTAssertEqual(one.a.offsets, [0])
         XCTAssertEqual(one.gapMark?.index, 0)
     }
+
+    func testReachIsOneForMotionsThatNeverOvershoot() {
+        let smooth = MotionSpec.bezier(x1: 0.42, y1: 0, x2: 0.58, y2: 1, duration: 0.3)
+        XCTAssertEqual(PlateGeometry.reach(a: smooth, b: .linear(duration: 0.4)), 1)
+        XCTAssertEqual(PlateGeometry.fittedTravel(room: 600, a: smooth, b: .linear(duration: 0.4)), 600)
+    }
+
+    func testFittedTravelKeepsTheLargestOvershootInsideTheRoom() {
+        let bouncy = MotionSpec.spring(response: 0.6, dampingRatio: 0.3)
+        let room = 600.0
+        let travel = PlateGeometry.fittedTravel(room: room, a: a, b: bouncy)
+        XCTAssertLessThan(travel, room)
+        let plate = PlateGeometry(a: a, b: bouncy, exposureCount: 14, travel: travel)
+        let farthest = max(plate.a.offsets.max() ?? 0, plate.b.offsets.max() ?? 0)
+        XCTAssertLessThanOrEqual(farthest, room + 1e-9)
+        XCTAssertEqual(bouncy.peakOvershoot + 1, PlateGeometry.reach(a: a, b: bouncy), accuracy: 1e-12)
+        // The unscaled plate does run past the room, which is the bug this fixes.
+        let raw = PlateGeometry(a: a, b: bouncy, exposureCount: 14, travel: room)
+        XCTAssertGreaterThan(raw.b.offsets.max() ?? 0, room)
+    }
+
+    func testEitherMotionSetsTheReach() {
+        let bouncy = MotionSpec.spring(response: 0.5, dampingRatio: 0.4)
+        XCTAssertEqual(PlateGeometry.reach(a: bouncy, b: a), PlateGeometry.reach(a: a, b: bouncy))
+        XCTAssertGreaterThan(PlateGeometry.reach(a: bouncy, b: a), 1.2)
+    }
 }
 
 final class LimitAnswerTests: XCTestCase {

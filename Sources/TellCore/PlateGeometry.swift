@@ -17,6 +17,16 @@ public struct PlateGeometry: Equatable, Sendable {
         public var distance: Double { abs(aOffset - bOffset) }
     }
 
+    /// How far past the end of the travel either motion goes, as a multiple of the travel: 1 when neither overshoots.
+    public static func reach(a: MotionSpec, b: MotionSpec) -> Double {
+        1 + max(0, a.peakOvershoot, b.peakOvershoot)
+    }
+
+    /// The plate's travel when its far peak must stay inside `room`: the travel itself, shrunk by the reach.
+    public static func fittedTravel(room: Double, a: MotionSpec, b: MotionSpec) -> Double {
+        room / reach(a: a, b: b)
+    }
+
     public let window: Double
     /// Seconds between one exposure and the next. Zero when there are fewer than two.
     public let exposureInterval: Double

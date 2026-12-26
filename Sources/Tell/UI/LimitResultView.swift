@@ -73,7 +73,7 @@ struct LimitResultView: View {
         start = Date()
         finished = false
         soundPlayed = false
-        guard !reduceMotion, model.screen.isResult, frozenPhase == nil else {
+        guard !reduceMotion, model.revealAnimates, frozenPhase == nil else {
             finish()
             return
         }
@@ -94,7 +94,7 @@ struct LimitResultView: View {
     }
 
     private func playVerdictSound() {
-        guard !soundPlayed, model.screen.isResult, frozenPhase == nil else { return }
+        guard !soundPlayed, model.revealAnimates, frozenPhase == nil else { return }
         soundPlayed = true
         model.sound.verdict()
     }

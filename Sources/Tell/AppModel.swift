@@ -51,6 +51,8 @@ final class AppModel {
     var revealSkipRequested = 0
     /// Set by the reveal while it is animating, so keys skip it then and are left alone otherwise.
     @ObservationIgnored var revealRunning = false
+    /// False while an opened Logbook entry shows its plate finished at once; a result, and Replay Reveal, run it.
+    @ObservationIgnored var revealAnimates = true
     /// The inline "End this test?" question is showing in place of the answer row.
     private(set) var confirmingEnd = false
     /// Counts answers refused for want of a play, so the line saying why can flash.
@@ -58,6 +60,8 @@ final class AppModel {
     var selectedEntryID: UUID?
     /// The Logbook entry shown as its result screen, or nil while the list shows.
     var openedEntry: LogEntry?
+    /// `PlateGeometry.reach` of the running test's motions: the stage shortens its travel to keep an overshoot on screen.
+    private(set) var stageReach = 1.0 { didSet { stage.reach = stageReach } }
     /// Bumped when any undo manager changes, so the Undo and Redo menu items refresh.
     var undoRevision = 0
     /// The window the model's keys and sheets belong to.
@@ -178,11 +182,13 @@ final class AppModel {
         case .tell:
             guard case let .success(b) = draft.b else { return }
             tell = TellSession(a: a.spec, b: b.spec, rounds: rounds, using: &rng)
+            stageReach = PlateGeometry.reach(a: a.spec, b: b.spec)
             limit = nil
             screen = .tell
         case .limit:
             guard let session = try? LimitSession(reference: a.spec, dimension: draft.limitDimension, using: &rng) else { return }
             limit = session
+            stageReach = session.reach
             tell = nil
             screen = .limit
         }
@@ -386,6 +392,7 @@ final class AppModel {
         lastEntry = entry
         selectedEntryID = entry.id
         screen = result
+        revealAnimates = true
         revealToken += 1
     }
 
@@ -425,10 +432,12 @@ final class AppModel {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
-    var canReplayReveal: Bool { screen.isResult }
+    /// A result, or an entry opened from the Logbook: both show the plate or staircase.
+    var canReplayReveal: Bool { screen.isResult || canCloseEntry }
 
     func replayReveal() {
         guard canReplayReveal else { return }
+        revealAnimates = true
         revealToken += 1
     }
 
@@ -529,9 +538,12 @@ final class AppModel {
         if let logbook { self.logbook = logbook }
         if let selected { selectedEntryID = selected }
         self.screen = screen
+        revealAnimates = screen != .logbook
         openedEntry = opened
         self.tell = tell
         self.limit = limit
+        if let tell { stageReach = PlateGeometry.reach(a: tell.a, b: tell.b) }
+        if let limit { stageReach = limit.reach }
         self.playing = playing
         self.played = played
         switch screen {

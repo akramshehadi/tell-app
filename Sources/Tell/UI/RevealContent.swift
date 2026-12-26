@@ -1,7 +1,7 @@
 import SwiftUI
 import TellCore
 
-/// What a finished Tell test shows, without its actions: the verdict, the figures, the plate, the specs and the
+/// What a finished blind test shows, without its actions: the verdict, the figures, the plate, the specs and the
 /// round strokes at one moment (`phase`) of the reveal. The screen and the saved card both draw it.
 struct RevealContent: View {
     @Environment(\.theme) private var theme
@@ -36,14 +36,14 @@ struct RevealContent: View {
     private var figures: [Figure] {
         let chance = Stats.chancePercent(result.pValue)
         let under = chance.hasPrefix("under ")
+        // Four cells of three columns, so the dividers fall where the four actions' dividers do.
         return [
-            Figure(label: "Rounds", value: "\(result.rounds)", column: 1, span: 2),
-            Figure(label: "Correct", value: "\(result.correct)", column: 3, span: 2),
+            Figure(label: "Correct", value: "\(result.correct)", unit: " of \(result.rounds)", column: 1, span: 3),
             Figure(
                 label: "Chance by guessing", value: under ? String(chance.dropFirst(6)) : chance, prefix: under ? "under" : "",
-                column: 5, span: 3),
-            Figure(label: "Largest gap", value: ResultText.gapPoints(result.gap, travel: travel), unit: " pt", column: 8, span: 3),
-            Figure(label: "Gap at", value: "\(Int((result.gap.time * 1000).rounded()))", unit: " ms", column: 11, span: 2),
+                column: 4, span: 3),
+            Figure(label: "Largest gap", value: ResultText.gapPoints(result.gap, travel: travel), unit: " pt", column: 7, span: 3),
+            Figure(label: "Gap at", value: "\(Int((result.gap.time * 1000).rounded()))", unit: " ms", column: 10, span: 3),
         ]
     }
 

@@ -13,7 +13,8 @@ extension Snapshot {
             let mode = dark ? "dark" : "light"
             all += [
                 Shot(name: "bench-\(mode)", dark: dark, model: { bench() }),
-                Shot(name: "bench-empty-\(mode)", dark: dark, model: { AppModel() }),
+                Shot(name: "bench-example-\(mode)", dark: dark, model: { AppModel() }),
+                Shot(name: "bench-blank-\(mode)", dark: dark, model: { bench(blank: true) }),
                 Shot(name: "test-\(mode)", dark: dark, restAt: 0.8, model: { test(playing: dark ? .b : .x, played: dark ? [.a, .x, .b] : [.a]) }),
                 Shot(name: "reveal-can-\(mode)", dark: dark, phase: .infinity, model: { result(.can) }),
                 Shot(name: "reveal-close-\(mode)", dark: dark, phase: .infinity, model: { result(.close) }),
@@ -38,6 +39,11 @@ extension Snapshot {
             Shot(name: "bench-error-light", model: { bench(broken: true) }),
             Shot(name: "bench-overlong-light", model: { bench(overlong: true) }),
             Shot(name: "bench-limit-light", model: { bench(limit: true) }),
+            Shot(name: "bench-long-light", model: { bench(a: longSpec, b: spring(0.35)) }),
+            Shot(name: "bench-bouncy-light", model: { bench(a: spring(0.35), b: bouncySpec) }),
+            Shot(name: "bench-undershoot-light", model: { bench(a: spring(0.35), b: "cubic-bezier(0.6, -0.5, 0.4, 1.4) 500ms") }),
+            Shot(name: "test-bouncy-light", restAt: 0.8, model: { test(playing: .b, played: [.a, .b], bText: bouncySpec) }),
+            Shot(name: "reveal-bouncy-light", phase: .infinity, model: { result(.bouncy) }),
         ]
         for (suffix, size) in [("small", small), ("large", large)] {
             all += [
@@ -60,6 +66,11 @@ extension Snapshot {
             Shot(name: "bench-overlong-small", size: small, model: { bench(overlong: true) }),
             Shot(name: "logbook-open-small", size: small, phase: .infinity, model: { logbook(empty: false, opened: true) }),
             Shot(name: "logbook-open-large", size: large, phase: .infinity, model: { logbook(empty: false, opened: true) }),
+            Shot(name: "reveal-bouncy-small", size: small, phase: .infinity, model: { result(.bouncy) }),
+            Shot(name: "reveal-bouncy-large", size: large, phase: .infinity, model: { result(.bouncy) }),
+            Shot(name: "bench-bouncy-small", size: small, model: { bench(a: spring(0.35), b: bouncySpec) }),
+            Shot(name: "test-bouncy-small", size: small, restAt: 0.8, model: { test(playing: .b, played: [.a, .b], bText: bouncySpec) }),
+            Shot(name: "logbook-open-bouncy-small", size: small, phase: .infinity, model: { logbook(empty: false, opened: true, bouncy: true) }),
         ]
         return all
     }
@@ -86,17 +97,24 @@ extension Snapshot {
     /// 192 characters and not a spec: the field has to hold it without it spilling onto its label.
     static let overlongSpec = "cubic-bezier(0.4, 0, 0.2" + String(repeating: ", 0.25", count: 28) + ")"
 
-    static func bench(broken: Bool = false, overlong: Bool = false, limit: Bool = false) -> AppModel {
+    /// Settles after about a second, three times the usual sample.
+    static let longSpec = ".spring(response: 0.9, dampingFraction: 0.9)"
+    /// Overshoots by about a fifth of the travel and rings for a good while.
+    static let bouncySpec = ".spring(response: 0.45, dampingFraction: 0.4)"
+
+    static func bench(
+        broken: Bool = false, overlong: Bool = false, limit: Bool = false, blank: Bool = false, a: String? = nil, b: String? = nil
+    ) -> AppModel {
         let model = AppModel()
-        model.draft.aText = overlong ? overlongSpec : spring(0.35)
-        model.draft.bText = broken ? "cubic-bezier(0.4, 0, 0.2)" : spring(0.30)
+        model.draft.aText = blank ? "" : overlong ? overlongSpec : a ?? spring(0.35)
+        model.draft.bText = blank ? "" : broken ? "cubic-bezier(0.4, 0, 0.2)" : b ?? spring(0.30)
         if limit { model.draft.mode = .limit }
         return model
     }
 
-    static func tellSession(answered: Int) -> TellSession {
+    static func tellSession(answered: Int, bText: String? = nil) -> TellSession {
         var rng = SystemRandomNumberGenerator()
-        var session = TellSession(a: spec(spring(0.35)), b: spec(spring(0.30)), rounds: 12, using: &rng)
+        var session = TellSession(a: spec(spring(0.35)), b: spec(bText ?? spring(0.30)), rounds: 12, using: &rng)
         for index in 0..<answered {
             session.recordPlay(.x)
             try? session.answer(xIsA: index % 3 != 0, after: 2.4)
@@ -104,11 +122,11 @@ extension Snapshot {
         return session
     }
 
-    static func test(playing: Stimulus?, played: Set<Stimulus>) -> AppModel {
+    static func test(playing: Stimulus?, played: Set<Stimulus>, bText: String? = nil) -> AppModel {
         let model = AppModel()
         model.draft.aText = spring(0.35)
-        model.draft.bText = spring(0.30)
-        model.pose(screen: .tell, tell: tellSession(answered: 4), playing: playing, played: played)
+        model.draft.bText = bText ?? spring(0.30)
+        model.pose(screen: .tell, tell: tellSession(answered: 4, bText: bText), playing: playing, played: played)
         return model
     }
 
@@ -156,15 +174,16 @@ extension Snapshot {
         return model
     }
 
-    enum TellOutcome { case can, close, guess }
+    enum TellOutcome { case can, close, guess, bouncy }
 
     static func tellEntry(_ outcome: TellOutcome, day: Int = 0) -> LogEntry {
         let guessing = outcome == .guess
-        let aText = spring(guessing ? 0.30 : 0.35), bText = spring(guessing ? 0.31 : outcome == .close ? 0.32 : 0.30)
+        let aText = spring(guessing ? 0.30 : 0.35)
+        let bText = outcome == .bouncy ? bouncySpec : spring(guessing ? 0.31 : outcome == .close ? 0.32 : 0.30)
         let a = spec(aText), b = spec(bText)
         let outcomes: [Bool]
         switch outcome {
-        case .can: outcomes = [true, true, true, true, true, true, false, true, true, true, true, true]
+        case .can, .bouncy: outcomes = [true, true, true, true, true, true, false, true, true, true, true, true]
         case .close: outcomes = [true, true, false, true, true, false, true, true, true, false, true, true]
         case .guess: outcomes = [true, false, true, false, false, true, false, true, true, false, false, true]
         }
@@ -198,9 +217,9 @@ extension Snapshot {
         return model
     }
 
-    static func logbook(empty: Bool, opened: Bool = false) -> AppModel {
+    static func logbook(empty: Bool, opened: Bool = false, bouncy: Bool = false) -> AppModel {
         let model = AppModel()
-        let entries = empty ? [] : [tellEntry(.can), limitEntry(day: 1), tellEntry(.guess, day: 2)]
+        let entries = empty ? [] : [tellEntry(bouncy ? .bouncy : .can), limitEntry(day: 1), tellEntry(.guess, day: 2)]
         let book = Logbook(entries: entries)
         model.pose(screen: .logbook, logbook: book, selected: book.entries.dropFirst().first?.id, opened: opened ? book.entries.first : nil)
         return model

@@ -24,10 +24,10 @@ public enum ResultText {
         """
     }
 
-    /// What follows the verdict when the verdict alone leaves a question open, or nil when it does not.
+    /// The sentence that follows the verdict. Nil is kept for a verdict that might need none.
     public static func verdictNote(_ verdict: Verdict, rounds: Int) -> String? {
         switch verdict {
-        case .canTell: return nil
+        case .canTell: return "For you, on this display, these two are different motions."
         case .guessing: return "For you, on this display, these two are the same motion."
         case .tooClose: return rounds < 24 ? "Run it again with 24 rounds to settle it." : "Even 24 rounds did not settle it."
         }

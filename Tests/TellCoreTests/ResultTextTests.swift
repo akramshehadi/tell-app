@@ -17,7 +17,7 @@ final class ResultTextTests: XCTestCase {
         Tell: blind test, 12 rounds
         A  .spring(response: 0.35, dampingFraction: 0.8)
         B  .spring(response: 0.30, dampingFraction: 0.8)
-        11 of 12 correct, p = 0.003. You can tell.
+        11 of 12 correct, p = 0.003. You can tell. For you, on this display, these two are different motions.
         Largest gap 75 pt · 9.4% of the travel, at 100 ms.
         160 Hz display.
         """)
@@ -31,7 +31,7 @@ final class ResultTextTests: XCTestCase {
     }
 
     func testTheNoteAfterTheVerdict() {
-        XCTAssertNil(ResultText.verdictNote(.canTell, rounds: 12))
+        XCTAssertEqual(ResultText.verdictNote(.canTell, rounds: 12), "For you, on this display, these two are different motions.")
         XCTAssertEqual(ResultText.verdictNote(.guessing, rounds: 12), "For you, on this display, these two are the same motion.")
         XCTAssertEqual(ResultText.verdictNote(.tooClose, rounds: 12), "Run it again with 24 rounds to settle it.")
         XCTAssertEqual(ResultText.verdictNote(.tooClose, rounds: 24), "Even 24 rounds did not settle it.")
@@ -64,7 +64,7 @@ final class ResultTextTests: XCTestCase {
         Tell: blind test, 12 rounds
         A  x
         B  x
-        12 of 12 correct, p = < 0.001. You can tell.
+        12 of 12 correct, p = < 0.001. You can tell. For you, on this display, these two are different motions.
         The two never differ.
         120 Hz display.
         """)

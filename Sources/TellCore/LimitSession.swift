@@ -115,6 +115,9 @@ public struct LimitSession: Equatable, Codable, Sendable {
 
     public var isFinished: Bool { current == nil }
 
+    /// `PlateGeometry.reach` of the most overshooting motion the staircase can play, so the stage can be sized once for the whole test.
+    public var reach: Double { PlateGeometry.reach(a: reference, b: variant(delta: ceiling)) }
+
     public var reversals: Int { reversalDeltas.count }
 
     public func specs(for trial: LimitTrial) -> (first: MotionSpec, second: MotionSpec) {

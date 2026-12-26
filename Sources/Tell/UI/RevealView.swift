@@ -1,7 +1,7 @@
 import SwiftUI
 import TellCore
 
-/// The result of a Tell test: the verdict, the figures, the exposure plate, the specs, the rounds and the
+/// The result of a blind test: the verdict, the figures, the exposure plate, the specs, the rounds and the
 /// actions. One clock (`phase`) drives all of it, so a key press skips to the end, Cmd-R starts over and a
 /// snapshot can freeze it anywhere.
 struct RevealView: View {
@@ -26,7 +26,7 @@ struct RevealView: View {
     @FocusState private var focus: String?
 
     var body: some View {
-        let axis = PlateAxis(page: page)
+        let axis = PlateAxis(page: page, reach: cache.reach(id: entry.id, a: a, b: b))
         let plate = cache.plate(id: entry.id, a: a, b: b, travel: axis.travel)
         let clock = RevealClock(window: plate.window, rounds: result.rounds)
         let headline = Headline(verdict: result.verdict, width: page.grid.content, rounds: result.rounds)
@@ -108,7 +108,7 @@ struct RevealView: View {
         start = Date()
         finished = false
         soundPlayed = false
-        guard !reduceMotion, model.screen.isResult else {
+        guard !reduceMotion, model.revealAnimates else {
             finish()
             return
         }
@@ -130,7 +130,7 @@ struct RevealView: View {
     }
 
     private func playVerdictSound() {
-        guard !soundPlayed, model.screen.isResult, frozenPhase == nil else { return }
+        guard !soundPlayed, model.revealAnimates, frozenPhase == nil else { return }
         soundPlayed = true
         model.sound.verdict()
     }
