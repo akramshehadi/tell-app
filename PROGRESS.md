@@ -19,24 +19,25 @@ Read this first after any restart. Continue from "Next", do not start over.
 
 ## Status
 
-- [x] Preflight
-- [ ] Phase 1: invent and prove unique (in progress)
-  - [x] 72 raw ideas in IDEAS.md across four passes
-  - [x] 14 ideas researched, one file each in research/. 12 exist already (D4, D7 in DECISIONS.md)
-  - [x] Prototypes run: Mondrian paint (weak), motion measurement (works, idea dropped), Sprout (stopped)
-  - [ ] Live candidates: 71 blind test for motion (partial overlap), 72 Fine Print (research running), Mondrian (fallback)
-  - [ ] Prototype riskiest tech + core interaction for the top 2 or 3 survivors
-  - [ ] Choose one, write UNIQUENESS.md
-- [ ] Phase 2: design
-- [ ] Phase 3: build
-- [ ] Phase 4: test, fix, polish (5+ rounds)
-- [ ] Deliver
+Phase 1, fourth research round (2026-12-26).
+
+- 72 ideas written in `IDEAS.md`. 15 researched, 13 exist already (`research/*.md`, D7 to D9 in `DECISIONS.md`).
+- Fine Print (idea 72) dropped. updiff and Teardown do the same thing.
+- Going forward: idea 71, the blind test for motion, working name Tell. Its core was not found in the first hunt (`research/abx-motion.md`).
+- Running now: a narrower second prior-art hunt (writes `research/abx-motion-2.md`) and the prototype in `proto/abx/`.
+- Checked: Apple's `Spring.value(target:initialVelocity:time:)` matches the textbook formula to 2e-16 (`proto/abx-probe/spring.swift`). The main display runs at 160 Hz fixed, the built-in one at 24 to 120 Hz (`proto/abx-probe/disp.swift`).
+- `DESIGN_BRIEF.md` drafted early for Tell. It is a draft until the idea is committed.
+- Mondrian (idea 24) is the second prototyped survivor, kept for the comparison only.
 
 ## Next
 
-Read `research/fine-print.md` when it lands. Prototype the blind test for motion and Fine Print (if it survives). Judge, commit to one, write UNIQUENESS.md.
+1. Read `research/abx-motion-2.md` when it lands. If the narrow product exists, go back to inventing.
+2. Verify the `proto/abx` prototype myself: `bin/abx --unit`, then `--selftest` and `--overlay` outside the sandbox, then drive the keys.
+3. Judge Tell against Mondrian, commit to one, write `UNIQUENESS.md`, commit to git.
+4. Phase 2: three rendered mockup directions, pick one, icon.
 
 ## Known issues
 
-- Reddit cannot be searched by the research tools. UNIQUENESS.md must say so.
-- VideoToolbox encode and decode fail inside the command sandbox. Run `proto/motion` tools with the sandbox disabled.
+- Reddit cannot be searched by the research tools. Say so in `UNIQUENESS.md`.
+- VideoToolbox, screencapture, git, xcodegen and xcodebuild fail inside the command sandbox and run outside it.
+- `otool` fails in the sandbox. Not needed now that Fine Print is dropped.

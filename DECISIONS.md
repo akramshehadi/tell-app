@@ -52,3 +52,11 @@ The motion measurement prototype works (22 synthetic clips, worst spring error 0
 ## D8. What the dropped ideas have in common
 
 Twelve of thirteen researched ideas already exist. Each could be built as a web page or a command-line script in a weekend, and in 2026 agents have built most of those. The fourth pass therefore looks for experiences that need something a script cannot give: frame-accurate native rendering, or a record that builds up on one Mac over time.
+
+## D9. Fine Print dropped, the blind test for motion goes forward (2026-12-26)
+
+Fine Print (what an app update really changed) exists as updiff and Teardown, both found in `research/fine-print.md`. That makes 13 of 15 researched ideas taken.
+
+The blind test for motion is the one idea whose core was not found. Blind tests exist for frame rate, input latency and recorded video files. No tool was found that blind-tests easing, spring parameters or duration from a typed spec. It also fits the audience in the brief more directly than any other idea: people who notice a badly timed animation. A second, narrower prior-art hunt is running (`research/abx-motion-2.md`) and a prototype is being built in `proto/abx/`.
+
+Mondrian stays as the second prototyped survivor for the comparison the brief asks for.

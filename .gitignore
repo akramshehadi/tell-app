@@ -12,3 +12,5 @@ proto/**/logs/
 proto/mondrian/wl
 proto/mondrian/paint
 proto/sprout/train
+proto/abx-probe/spring
+proto/abx-probe/disp
