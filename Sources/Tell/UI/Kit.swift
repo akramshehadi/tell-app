@@ -15,11 +15,11 @@ struct Surface<Content: View>: View {
 }
 
 func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: Color) -> some View {
-    Rectangle().fill(color).frame(width: w, height: h).offset(x: x, y: y).accessibilityHidden(true)
+    Rectangle().fill(color).frame(width: w, height: h).marked().offset(x: x, y: y).accessibilityHidden(true)
 }
 
 func frameRect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: Color, _ lineWidth: CGFloat = 1) -> some View {
-    Rectangle().strokeBorder(color, lineWidth: lineWidth).frame(width: w, height: h).offset(x: x, y: y)
+    Rectangle().strokeBorder(color, lineWidth: lineWidth).frame(width: w, height: h).marked().offset(x: x, y: y)
         .accessibilityHidden(true)
 }
 
@@ -39,13 +39,14 @@ func seg(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) -> Path {
 /// Text placed by baseline: `base` is the y of the baseline and the view is exactly cap-height tall.
 func cap(
     _ text: Text, size: CGFloat, x: CGFloat, base: CGFloat, width: CGFloat? = nil, trailing: Bool = false,
-    lsb: CGFloat = 0, centered: Bool = false
+    lsb: CGFloat = 0, centered: Bool = false, words: String? = nil
 ) -> some View {
     let capHeight = size * 0.714
-    return text.fixedSize()
+    return text.fixedSize().markedText(words ?? "text", capHeight: capHeight, bearing: lsb)
         .alignmentGuide(.top) { $0[.firstTextBaseline] - capHeight }
         .alignmentGuide(.bottom) { $0[.firstTextBaseline] }
         .frame(width: width, height: capHeight, alignment: centered ? .top : (trailing ? .topTrailing : .topLeading))
+        .capSpace()
         .offset(x: x - lsb, y: base - capHeight)
 }
 
@@ -55,7 +56,7 @@ func cap(
 ) -> some View {
     cap(
         Text(string).font(font).tracking(tracking).foregroundColor(color),
-        size: size, x: x, base: base, width: width, trailing: trailing, lsb: lsb, centered: centered)
+        size: size, x: x, base: base, width: width, trailing: trailing, lsb: lsb, centered: centered, words: string)
 }
 
 /// Small caps label, the engraving on the instrument.

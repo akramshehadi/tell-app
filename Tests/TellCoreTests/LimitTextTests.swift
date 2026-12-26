@@ -15,8 +15,8 @@ final class LimitTextTests: XCTestCase {
         let summary = LimitText.summary(result(0.089), reference: curve)
         XCTAssertEqual(summary.outcome, .measured)
         XCTAssertEqual(summary.headline, "You can feel 8.9%")
-        XCTAssertEqual(summary.detail, "An 8.9% change in duration. At 350 ms that is 31 ms.")
-        XCTAssertEqual(summary.thresholdCell, "8.9 %")
+        XCTAssertEqual(summary.detail, "A settles in 350 ms. You notice a 31 ms change (8.9%).")
+        XCTAssertEqual(summary.thresholdCell, "8.9%")
         XCTAssertEqual(summary.millisecondsCell, "31 ms")
         XCTAssertEqual(summary.thresholdLabel, "8.9%")
     }
@@ -33,18 +33,9 @@ final class LimitTextTests: XCTestCase {
         let summary = LimitText.summary(result(0.109), reference: curve)
         XCTAssertEqual(summary.headline, "You can feel 11%")
         XCTAssertEqual(summary.thresholdValue, "11")
-        XCTAssertEqual(summary.thresholdCell, "11 %")
+        XCTAssertEqual(summary.thresholdCell, "11%")
         XCTAssertEqual(summary.thresholdLabel, "11%")
-        XCTAssertEqual(summary.detail, "An 11% change in duration. At 350 ms that is 38 ms.")
-    }
-
-    func testArticleIsAnBeforeEightElevenEighteenAndEighties() {
-        for text in ["8%", "8.4%", "11%", "18%", "80%", "85%", "89%"] {
-            XCTAssertEqual(LimitText.article(before: text), "An", text)
-        }
-        for text in ["0.8%", "1.2%", "7%", "9%", "10%", "12%", "19%", "21%", "79%", "90%", "100%"] {
-            XCTAssertEqual(LimitText.article(before: text), "A", text)
-        }
+        XCTAssertEqual(summary.detail, "A settles in 350 ms. You notice a 38 ms change (11%).")
     }
 
     func testFloorSaysEveryChangeWasFeltAndGivesTheMilliseconds() {
@@ -52,6 +43,7 @@ final class LimitTextTests: XCTestCase {
         XCTAssertEqual(summary.outcome, .floor)
         XCTAssertEqual(summary.headline, "Below 0.5%")
         XCTAssertEqual(summary.detail, "You felt every change this test can make. At 350 ms, 0.5% is 2 ms.")
+        XCTAssertEqual(summary.stopped, "Stopped early. You were right eight times in a row at the smallest change Tell can make.")
         XCTAssertNil(summary.millisecondsCell)
     }
 
@@ -60,47 +52,59 @@ final class LimitTextTests: XCTestCase {
         XCTAssertEqual(summary.detail, "You felt every change this test can make. At damping 0.80, 0.5% is 0.005.")
     }
 
-    func testCeilingIsNotFeltEvenAtTheLargestChange() {
+    func testCeilingSaysWhatTheLargestChangeWasAndWhatToDoNext() {
         let summary = LimitText.summary(result(1.0, ceiling: true), reference: curve)
         XCTAssertEqual(summary.outcome, .ceiling)
-        XCTAssertEqual(summary.headline, "Not felt, even at 100%")
-        XCTAssertEqual(summary.detail, "This test could not find your limit.")
+        XCTAssertEqual(summary.headline, "Not felt at 100%")
+        XCTAssertEqual(
+            summary.detail,
+            "Even double the duration went unnoticed. Try a longer animation, or run the blind test on two specs you believe differ.")
+        XCTAssertEqual(summary.stopped, "Stopped early. You were wrong five times in a row at the largest change Tell can make.")
         XCTAssertNil(summary.millisecondsCell)
         let bounce = LimitText.summary(result(0.75, .bounce, ceiling: true), reference: spring)
-        XCTAssertEqual(bounce.headline, "Not felt, even at 75%")
+        XCTAssertEqual(bounce.headline, "Not felt at 75%")
+    }
+
+    func testAResultThatRanAllTheRoundsDoesNotClaimToHaveStoppedEarly() {
+        let full = LimitResult(threshold: 1, dimension: .duration, trials: LimitSession.maxTrials, reversals: 0, hitCeiling: true, hitFloor: false)
+        XCTAssertEqual(LimitText.summary(full, reference: curve).stopped, "The last rounds were at the largest change Tell can make.")
+        XCTAssertNil(LimitText.summary(result(0.089), reference: curve).stopped)
     }
 
     func testBounceHasNoMillisecondsAndNamesTheDampingItCameFrom() {
         let summary = LimitText.summary(result(0.12, .bounce), reference: spring)
         XCTAssertEqual(summary.headline, "You can feel 12%")
-        XCTAssertEqual(summary.detail, "A 12% change in bounce. Damping 0.80 against 0.68.")
-        XCTAssertEqual(LimitText.summary(result(0.18, .bounce), reference: spring).detail, "An 18% change in bounce. Damping 0.80 against 0.62.")
+        XCTAssertEqual(summary.detail, "A has damping 0.80. You notice a change to 0.68 (12%).")
+        XCTAssertEqual(LimitText.summary(result(0.18, .bounce), reference: spring).detail, "A has damping 0.80. You notice a change to 0.62 (18%).")
         XCTAssertNil(summary.millisecondsCell)
     }
 
-    func testBounceOnAReferenceThatIsNotASpringKeepsOnlyTheFirstSentence() {
-        XCTAssertEqual(LimitText.summary(result(0.12, .bounce), reference: curve).detail, "A 12% change in bounce.")
+    func testBounceOnAReferenceThatIsNotASpringHasNoDamping() {
+        XCTAssertEqual(LimitText.summary(result(0.12, .bounce), reference: curve).detail, "You notice a 12% change in bounce.")
     }
 
     // MARK: Staircase
 
-    func testScaleBracketsTheDeltasAndThresholdWithRoundGridlines() {
+    func testScaleBracketsTheDeltasAndThresholdWithRoundGridlinesAndHalfAStepOfPadding() {
         let scale = StaircaseScale(deltas: [0.40, 0.267, 0.12, 0.06], threshold: 0.089)
-        XCTAssertEqual(scale.lower, 0.05)
-        XCTAssertEqual(scale.upper, 0.5)
+        let half = 1.2.squareRoot()
+        XCTAssertEqual(scale.lower, 0.05 / half, accuracy: 1e-12)
+        XCTAssertEqual(scale.upper, 0.5 * half, accuracy: 1e-12)
         XCTAssertEqual(scale.gridlines, [0.05, 0.1, 0.2, 0.5])
-        XCTAssertEqual(scale.position(0.05), 0, accuracy: 1e-12)
-        XCTAssertEqual(scale.position(0.5), 1, accuracy: 1e-12)
-        XCTAssertEqual(scale.position(sqrt(0.05 * 0.5)), 0.5, accuracy: 1e-12, "log scale: the geometric mean is the middle")
+        XCTAssertEqual(scale.position(scale.lower), 0, accuracy: 1e-12)
+        XCTAssertEqual(scale.position(scale.upper), 1, accuracy: 1e-12)
+        XCTAssertTrue((0.01...0.99).contains(scale.position(0.06)), "the smallest step is off the frame")
+        XCTAssertTrue((0.01...0.99).contains(scale.position(0.40)), "the largest step is off the frame")
+        XCTAssertEqual(scale.position(sqrt(scale.lower * scale.upper)), 0.5, accuracy: 1e-12, "log scale: the geometric mean is the middle")
     }
 
     func testScaleNeverCollapsesWhenEveryDeltaIsTheSame() {
         let scale = StaircaseScale(deltas: [0.005, 0.005, 0.005], threshold: 0.005)
         XCTAssertLessThan(scale.lower, scale.upper)
-        XCTAssertEqual(scale.position(0.005), 0, accuracy: 1e-12)
+        XCTAssertTrue((0.01...0.99).contains(scale.position(0.005)))
         let top = StaircaseScale(deltas: [1, 1], threshold: 1)
         XCTAssertLessThan(top.lower, top.upper)
-        XCTAssertEqual(top.position(1), 1, accuracy: 1e-12)
+        XCTAssertTrue((0.01...0.99).contains(top.position(1)))
     }
 
     func testScaleWithNoDeltasStillHasARange() {
@@ -109,13 +113,11 @@ final class LimitTextTests: XCTestCase {
         XCTAssertTrue((0...1).contains(scale.position(0.09)))
     }
 
-    func testLabelledRoundsThinOutAfterTwenty() {
-        XCTAssertEqual(StaircaseScale.labelledRounds(count: 8), Array(1...8))
-        XCTAssertEqual(StaircaseScale.labelledRounds(count: 20), Array(1...20))
-        let forty = StaircaseScale.labelledRounds(count: 40)
-        XCTAssertEqual(forty.first, 1)
-        XCTAssertEqual(forty.last, 40)
-        XCTAssertLessThanOrEqual(forty.count, 21)
+    func testLabelledRoundsAreTheFirstThenEveryFifth() {
+        XCTAssertEqual(StaircaseScale.labelledRounds(count: 8), [1, 5])
+        XCTAssertEqual(StaircaseScale.labelledRounds(count: 20), [1, 5, 10, 15, 20])
+        XCTAssertEqual(StaircaseScale.labelledRounds(count: 40), [1, 5, 10, 15, 20, 25, 30, 35, 40])
+        XCTAssertEqual(StaircaseScale.labelledRounds(count: 1), [1])
         XCTAssertEqual(StaircaseScale.labelledRounds(count: 0), [])
     }
 
@@ -126,13 +128,13 @@ final class LimitTextTests: XCTestCase {
         let text = LimitText.staircaseDescription(full, summary: LimitText.summary(full, reference: curve))
         XCTAssertEqual(
             text,
-            "Staircase of 4 rounds. It started at 40% and ended at 20%. It turned around at rounds 3, 4. Threshold 8.9%.")
+            "Staircase of 4 rounds. It started at 40% and ended at 20%. It turned at rounds 3, 4. Threshold 8.9%.")
         let ceiling = LimitResult(
             threshold: 1, dimension: .duration, trials: 3, reversals: 0, hitCeiling: true, hitFloor: false,
             deltas: [0.4, 0.6, 1.0])
         XCTAssertTrue(
             LimitText.staircaseDescription(ceiling, summary: LimitText.summary(ceiling, reference: curve))
-                .hasSuffix("Not felt, even at 100%."))
+                .hasSuffix("Not felt at 100%."))
     }
 
     func testStaircaseDescriptionAdmitsMissingHistory() {

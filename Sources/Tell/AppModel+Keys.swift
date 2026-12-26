@@ -34,7 +34,7 @@ extension AppModel {
         return true
     }
 
-    private func handleTestKey(_ event: NSEvent) -> Bool {
+    func handleTestKey(_ event: NSEvent) -> Bool {
         let key = event.charactersIgnoringModifiers?.lowercased()
         if confirmingEnd {
             switch (event.keyCode, key) {
@@ -50,7 +50,7 @@ extension AppModel {
         case (124, _): if !event.isARepeat { answer(first: false) }
         case (_, "a"?): if !event.isARepeat { play(.a) }
         case (_, "b"?): if !event.isARepeat { play(.b) }
-        case (_, " "?) where screen == .tell: if !event.isARepeat { play(.x) }
+        case (_, let character?) where screen == .tell && (character == " " || character == "x"): if !event.isARepeat { play(.x) }
         default: return false
         }
         return true

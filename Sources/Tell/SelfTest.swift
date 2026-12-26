@@ -60,9 +60,10 @@ enum SelfTest {
         await probeTree("bench")
         await checkMenus("launch")
         report["specFieldLabels"] = SelfTestProbes.fieldLabels(in: model.mainWindow)
+        var presses: [String: Bool] = [:]
+        presses["spec fields clip and scroll their text"] = SelfTestProbes.specFieldsStayInsideTheirFrame(in: model.mainWindow)
 
         // Presses through the accessibility tree, the way VoiceOver does, and checks that the model followed.
-        var presses: [String: Bool] = [:]
         func press(_ label: String) async -> Bool {
             let ok = SelfTestProbes.press(label, in: model.mainWindow)
             try? await Task.sleep(nanoseconds: 300_000_000)
@@ -72,7 +73,7 @@ enum SelfTest {
         model.loadExample(Examples.all[0])
         model.draft.mode = .tell
         presses["Limit"] = await press("Limit") && model.draft.mode == .limit
-        presses["Tell"] = await press("Tell") && model.draft.mode == .tell
+        presses["Blind test"] = await press("Blind test") && model.draft.mode == .tell
         presses["Sheet"] = await press("Sheet") && model.draft.stimulus == .sheet
         presses["Slide"] = await press("Slide") && model.draft.stimulus == .slide
         presses["Logbook"] = await press("Logbook") && model.screen == .logbook
@@ -84,6 +85,12 @@ enum SelfTest {
         await probeTree("tell")
         await checkMenus("test screen")
         if quick { problem = "quick" }
+        // The X key plays X, as Space does.
+        if problem == nil, let event = SelfTestProbes.keyDown("x", keyCode: 7) {
+            let handled = model.handleTestKey(event)
+            presses["x key plays X"] = handled && model.playing == .x
+            _ = await wait(10) { model.playing == nil }
+        }
         // Round 1 is played and answered by pressing the buttons.
         for (label, stimulus) in [("Play A", Stimulus.a), ("Play B", .b), ("Play X", .x)] where problem == nil {
             var attempts = 0
@@ -110,6 +117,7 @@ enum SelfTest {
             let url = dataDirectory.appendingPathComponent("selftest-card-tell.png")
             report["tellCardWritten"] = model.writeCard(entry, to: url) && fileSize(url) > 10_000
         }
+        let tellEntry = model.currentEntry
         model.revealSkipRequested += 1
         await probeTree("tellResult")
         await checkMenus("result screen")
@@ -149,8 +157,29 @@ enum SelfTest {
             let url = dataDirectory.appendingPathComponent("selftest-card-limit.png")
             report["limitCardWritten"] = model.writeCard(entry, to: url) && fileSize(url) > 10_000
         }
+        let limitEntry = model.currentEntry
         model.revealSkipRequested += 1
         await probeTree("limitResult")
+
+        // Run again from a result puts that entry's specs and test kind on the Bench, whatever the Bench held.
+        if problem == nil, let entry = limitEntry, case let .limit(_, referenceText, result) = entry.kind {
+            model.screen = .limitResult(entry)
+            model.draft.mode = .tell
+            model.draft.aText = "unrelated"
+            model.runAgain()
+            presses["Run again restores a Limit draft"] =
+                model.draft.mode == .limit && model.draft.aText == referenceText && model.draft.limitDimension == result.dimension
+            model.endTest()
+        }
+        if problem == nil, let entry = tellEntry, case let .tell(_, _, aText, bText, _) = entry.kind {
+            model.screen = .tellResult(entry)
+            model.draft.mode = .limit
+            model.draft.aText = "unrelated"
+            model.draft.bText = "unrelated"
+            model.runAgain()
+            presses["Run again restores a Tell draft"] = model.draft.mode == .tell && model.draft.aText == aText && model.draft.bText == bText
+            model.endTest()
+        }
 
         // Logbook: open, delete the selected entry, undo it.
         model.show(.logbook)
@@ -165,6 +194,7 @@ enum SelfTest {
         model.undo()
         report["deleteUndo"] = ["before": before, "afterDelete": afterDelete, "afterUndo": model.logbook.entries.count]
 
+        if problem == nil, let failed = presses.filter({ !$0.value }).keys.sorted().first { problem = "A press did not work: \(failed)." }
         report["menuTitles"] = menuChecks
         report["accessibilityPresses"] = presses
         report["roundsCompleted"] = answered

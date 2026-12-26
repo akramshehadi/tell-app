@@ -18,7 +18,7 @@ enum HelpContent {
             "You can tell. The chance of getting this many right by guessing is 5% or less.",
             "You were guessing. Guessing would do this well more than one time in five.",
             "Too close to call. In between: more than chance would give you, not enough to be sure. A test of 24 rounds settles it more firmly.",
-            "By luck alone is the chance that pure guessing would score as well as you did. It is the p-value of the test, shown as a percentage. Copy result gives it exactly.",
+            "Chance by guessing is the chance that pure guessing would score as well as you did. It is the p-value of the test, shown as a percentage. Copy result gives it exactly.",
             "The line under the rounds says it in plain words, such as: pure guessing does this well 3 times in 1,000.",
         ]),
         Section(title: "Reading the plate", paragraphs: [
@@ -26,10 +26,10 @@ enum HelpContent {
             "Where the pictures bunch together the motion was slow, and where they spread apart it was fast. The bracket marks the moment the two animations were furthest apart, and how far that was, in points and as a share of the travel.",
         ]),
         Section(title: "Limit", paragraphs: [
-            "A Limit test finds the smallest change you can feel. Spec A is the reference: Tell plays it against copies of A that are changed by some amount, and you say which was quicker, or bouncier.",
+            "A Limit test finds the smallest change you can feel. Spec A is the reference: Tell plays it against copies of A that are changed by some amount, and you say which was quicker, or bouncier. B is not used.",
             "Quicker asks which play finished sooner. Bouncier asks which one overshot further before it settled.",
-            "Two right answers in a row make the change smaller. One wrong answer makes it larger. The staircase is that path, one step per round. The test stops after eight reversals (changes of direction), or 40 rounds. It stops sooner at either end: after eight right answers in a row at the smallest change Tell can make, or five wrong in a row at the largest.",
-            "The threshold is the average of the reversals: the change you get right about 71% of the time. If you felt every change the test can make, it says so instead of giving a number. If you could not feel the largest one, it says that.",
+            "Two right answers in a row make the change smaller. One wrong answer makes it larger. The staircase is that path, one step per round. A turn is where your answers switch between right and wrong. The test stops after eight turns, or 40 rounds. It stops sooner at either end: after eight right answers in a row at the smallest change Tell can make, or five wrong in a row at the largest.",
+            "The threshold is the average of the last six turns: the change you get right about 71% of the time. If you felt every change the test can make, it says so instead of giving a number. If you could not feel the largest one, it says that.",
         ]),
         Section(title: "What Tell cannot know", paragraphs: [
             "It tests you on this display, today. Frame times are the targets the display was asked for, not the light it made.",
@@ -44,7 +44,7 @@ enum HelpContent {
         ("Begin the test", "Return, or \u{2318}\u{21A9} from anywhere"),
         ("Bench", "\u{2318}1"),
         ("Logbook", "\u{2318}2"),
-        ("Play A, B or X", "A, B, Space"),
+        ("Play A, B or X", "A, B, X (Space plays X)"),
         ("Answer A or B", "\u{2190}, \u{2192}"),
         ("Step back one answer (Tell)", "\u{2318}Z"),
         ("End the test", "\u{2318}.  or  Esc"),

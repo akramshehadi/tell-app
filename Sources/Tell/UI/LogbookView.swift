@@ -52,7 +52,7 @@ struct LogbookView: View {
         let listTop: CGFloat = 214
         let actionsY = layout.actionsY
         let columns: [(String, Int, Bool)] = [
-            ("Date", 1, false), ("Result", 3, false), ("Specs", 6, false), ("Count", 10, false), ("Luck", 12, true),
+            ("Date", 1, false), ("Result", 3, false), ("Specs", 6, false), ("Count", 11, false), ("Chance", 12, true),
         ]
         let reference = now ?? Date()
         return Surface {
@@ -64,8 +64,8 @@ struct LogbookView: View {
             ForEach(columns.indices, id: \.self) { index in
                 let column = columns[index]
                 label(
-                    column.0, theme, x: grid.x(column.1), base: 196, size: 9.5, width: column.2 ? grid.w(1) : nil,
-                    trailing: column.2)
+                    column.0, theme, x: grid.x(column.1) + (column.1 == 11 ? -Grid.gutter : (column.2 ? -LogbookRow.pad : LogbookRow.pad)), base: 196, size: 9.5,
+                    width: column.2 ? grid.w(1) : nil, trailing: column.2)
             }
             rect(grid.margin, listTop - 1, grid.content, 1, theme.ink)
 

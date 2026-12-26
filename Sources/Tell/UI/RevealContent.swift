@@ -34,16 +34,16 @@ struct RevealContent: View {
     }
 
     private var figures: [Figure] {
-        let luck = Stats.luckPercent(result.pValue)
-        let under = luck.hasPrefix("under ")
+        let chance = Stats.chancePercent(result.pValue)
+        let under = chance.hasPrefix("under ")
         return [
             Figure(label: "Rounds", value: "\(result.rounds)", column: 1, span: 2),
             Figure(label: "Correct", value: "\(result.correct)", column: 3, span: 2),
             Figure(
-                label: "By luck alone", value: under ? String(luck.dropFirst(6)) : luck, prefix: under ? "under" : "",
+                label: "Chance by guessing", value: under ? String(chance.dropFirst(6)) : chance, prefix: under ? "under" : "",
                 column: 5, span: 3),
             Figure(label: "Largest gap", value: ResultText.gapPoints(result.gap, travel: travel), unit: " pt", column: 8, span: 3),
-            Figure(label: "At", value: "\(Int((result.gap.time * 1000).rounded()))", unit: " ms", column: 11, span: 2),
+            Figure(label: "Gap at", value: "\(Int((result.gap.time * 1000).rounded()))", unit: " ms", column: 11, span: 2),
         ]
     }
 

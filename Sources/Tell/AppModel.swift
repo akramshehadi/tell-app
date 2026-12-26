@@ -416,7 +416,7 @@ final class AppModel {
         guard let entry = currentEntry else { return nil }
         switch entry.kind {
         case let .tell(_, _, aText, bText, result):
-            return ResultText.tell(result, a: aText, b: bText, travel: entry.travel)
+            return ResultText.tell(result, a: aText, b: bText, travel: entry.travel, refreshRate: entry.refreshRate)
         case let .limit(reference, referenceText, result):
             return ResultText.limit(result, reference: reference, referenceText: referenceText, refreshRate: entry.refreshRate)
         }
@@ -456,8 +456,8 @@ final class AppModel {
         guard let entry = currentEntry, !screen.isTest else { return }
         var restored = draft(from: entry)
         if let rounds { restored.rounds = rounds }
+        draft = restored
         guard restored.readiness == .ready else {
-            draft = restored
             screen = .bench
             return
         }

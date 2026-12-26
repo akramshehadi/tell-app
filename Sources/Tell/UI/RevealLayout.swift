@@ -19,8 +19,9 @@ struct RevealClock {
     var end: Double { specsAt + 0.15 }
 }
 
-/// Every y of the reveal. The mockup is the design at a page 740 tall; shorter pages squeeze the gaps toward
-/// the 540 pt minimum, and taller ones spread the extra over the plate and the gaps.
+/// Every y of the reveal, from the top down to a row of actions pinned to the bottom of the page.
+/// The headline takes one of a few sizes by window width; the gaps between the blocks then take whatever height is
+/// left, the plate's rows most of all, so a short window squeezes the plate first and a tall one gives it the surplus.
 struct RevealLayout {
     let headlineSize: CGFloat
     let headlineBase: CGFloat
@@ -44,32 +45,55 @@ struct RevealLayout {
     var mid: CGFloat { (aY + bY) / 2 }
     var strokeTop: CGFloat { strokeBottom - tallHeight }
 
-    init(page: Page, headlineFit: CGFloat, hasNote: Bool = false) {
+    /// `foot` replaces the action row with a bare strip of that height at the bottom, as on the saved card.
+    init(page: Page, headlineFit: CGFloat, hasNote: Bool = false, foot: CGFloat? = nil) {
         let h = page.height
-        // Below the minimum the squeeze goes on a little, for a banner taking its share of the page.
-        let c = max(-0.25, min(1, (h - 540) / 200))
-        let extra = max(0, h - 740)
-        func v(_ lo: CGFloat, _ hi: CGFloat, _ share: CGFloat = 0) -> CGFloat { lerp(lo, hi, c) + extra * share }
+        let room = ease(h, 540, 740)
+        // The same action row and margin as the Limit result, so every result sits on the page the same way.
+        let actionsHeight = foot == nil ? lerp(40, 48, room) : 0
+        let bottom = foot ?? lerp(34, 46, room)
+        let actionsY = h - bottom - actionsHeight
+        let steps: [CGFloat] = page.width >= 1500 ? [132, 104, 56, 48, 40] : page.width >= 1000 ? [104, 56, 48, 40] : [56, 48, 40]
+        func make(_ size: CGFloat, _ t: CGFloat, _ extra: CGFloat) -> RevealLayout {
+            RevealLayout(
+                size: size, hasNote: hasNote, t: t, extra: extra, actionsY: actionsY, actionsHeight: actionsHeight)
+        }
+        for step in steps {
+            let size = min(step, headlineFit)
+            let least = make(size, 0, 0), most = make(size, 1, 0)
+            guard least.stackBottom <= actionsY + 0.5 || step == steps.last else { continue }
+            let span = most.stackBottom - least.stackBottom
+            let t = span > 0 ? min(1, max(0, (actionsY - least.stackBottom) / span)) : 1
+            self = make(size, t, max(0, actionsY - most.stackBottom))
+            return
+        }
+        self = make(40, 0, 0)
+    }
 
-        headlineSize = min(headlineFit, 132, v(56, 132))
-        headlineBase = 72 + headlineSize * 0.714
-        tableHeight = v(72, 82)
-        noteSize = v(14, 18)
-        // The note sits below the headline's descenders; the table follows it instead of the headline.
-        noteBase = headlineBase + headlineSize * 0.21 + v(14, 22)
-        tableY = (hasNote ? noteBase : headlineBase) + v(hasNote ? 16 : 24, 28, 0.04)
-        plateLabelBase = tableY + tableHeight + v(32, 38, 0.04)
-        aY = plateLabelBase + v(30, 42, 0.04)
-        bY = aY + v(hasNote ? 56 : 70, 104, 0.3)
-        axisY = bY + v(34, 42, 0.1)
+    /// Where the strokes end plus the gap to the actions: the whole stack, which the solver fits to the actions' y.
+    private let stackBottom: CGFloat
+
+    private init(size: CGFloat, hasNote: Bool, t: CGFloat, extra: CGFloat, actionsY: CGFloat, actionsHeight: CGFloat) {
+        headlineSize = size
+        headlineBase = lerp(66, 72, t) + size * 0.714
+        noteSize = lerp(14, 18, t)
+        noteBase = headlineBase + size * 0.21 + lerp(10, 22, t)
+        tableY = (hasNote ? noteBase + lerp(12, 28, t) : headlineBase + size * 0.21 + lerp(22, 36, t))
+        tableHeight = lerp(70, 82, t)
+        plateLabelBase = tableY + tableHeight + lerp(26, 38, t) + extra * 0.05
+        aY = plateLabelBase + lerp(28, 42, t) + extra * 0.05
+        // Far enough apart that the gap label sits between the rows without touching either.
+        bY = aY + lerp(68, 120, t) + extra * 0.5
+        axisY = bY + lerp(34, 42, t) + extra * 0.1
         tickLabelBase = axisY + 22
-        specsBase = tickLabelBase + v(hasNote ? 22 : 26, 36, 0.1)
-        roundsBase = specsBase + v(hasNote ? 22 : 26, 36, 0.1)
-        tallHeight = v(20, 32)
-        shortHeight = v(10, 14)
-        strokeBottom = roundsBase + v(8, 10) + tallHeight
-        actionsHeight = v(40, 48)
-        actionsY = strokeBottom + v(14, 30, 0.12)
+        specsBase = tickLabelBase + lerp(18, 34, t) + extra * 0.1
+        roundsBase = specsBase + lerp(20, 34, t) + extra * 0.1
+        tallHeight = lerp(16, 32, t)
+        shortHeight = lerp(8, 14, t)
+        strokeBottom = roundsBase + lerp(8, 10, t) + tallHeight
+        stackBottom = strokeBottom + lerp(14, 30, t) + extra * 0.1
+        self.actionsY = actionsY
+        self.actionsHeight = actionsHeight
     }
 }
 
@@ -87,15 +111,17 @@ final class PlateCache {
     }
 }
 
-/// Where the plate's rails sit: the stage's own travel, centred.
+/// Where the plate's rails sit: from clear of the A and B letters to clear of the End label, so the plate spans
+/// the grid's full width whatever the window.
 struct PlateAxis {
     let x0: CGFloat
     let travel: CGFloat
     var x1: CGFloat { x0 + travel }
 
     init(page: Page) {
-        travel = max(120, min(page.grid.content - 2 * 152, 800))
-        x0 = (page.width - travel) / 2
+        let grid = page.grid
+        x0 = grid.x(1) + 152
+        travel = max(120, grid.right - 40 - x0)
     }
 
     func x(_ offset: Double) -> CGFloat { x0 + CGFloat(offset) }

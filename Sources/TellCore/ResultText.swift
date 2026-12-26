@@ -3,7 +3,7 @@ import Foundation
 /// Plain-text summaries for Copy Result. `a`, `b` and `referenceText` are what the person typed.
 public enum ResultText {
     public static func tell(
-        _ result: TellResult, a: String, b: String, travel: Double = LogEntry.defaultTravel
+        _ result: TellResult, a: String, b: String, travel: Double = LogEntry.defaultTravel, refreshRate: Double
     ) -> String {
         var sentence: String
         switch result.verdict {
@@ -20,6 +20,7 @@ public enum ResultText {
         B  \(b)
         \(result.correct) of \(result.rounds) correct, p = \(Stats.formatP(result.pValue)). \(sentence)
         \(gapLine)
+        \(Format.fixed(refreshRate, 0)) Hz display.
         """
     }
 
@@ -59,23 +60,12 @@ public enum ResultText {
     ) -> String {
         let name = result.dimension.rawValue
         let summary = LimitText.summary(result, reference: reference)
-        let finding: String
-        switch (result.dimension, summary.outcome) {
-        case (_, .ceiling): finding = "\(summary.headline) in \(name)."
-        case (_, .floor): finding = "\(summary.headline) in \(name). \(summary.detail)"
-        case (.duration, .measured):
-            let change = LimitText.percentText(result.threshold)
-            finding = "You can feel \(LimitText.article(before: change).lowercased()) \(change) change in duration. "
-                + "At \(Format.fixed(reference.settlingDuration * 1000, 0)) ms that is "
-                + "\(Format.fixed(result.threshold * reference.settlingDuration * 1000, 0)) ms."
-        case (.bounce, .measured):
-            finding = "You can feel a change of \(Format.fixed(result.threshold, 2)) in bounce."
-        }
+        let finding = ["\(summary.headline) in \(name).", summary.detail, summary.stopped].compactMap { $0 }.joined(separator: " ")
         return """
         Limit: smallest change you can feel, \(name)
         \(referenceText ?? reference.swiftUICode)
         \(finding)
-        \(result.trials) trials, \(result.reversals) reversals, \(Format.fixed(refreshRate, 0)) Hz display.
+        \(result.trials) trials, \(result.reversals) turns, \(Format.fixed(refreshRate, 0)) Hz display.
         """
     }
 }

@@ -90,7 +90,7 @@ struct LetterCell: View {
             PlacedButton(
                 id: "play-\(letter.lowercased())", x: x, y: layout.lettersTop, w: w, h: h, enabled: enabled, label: "Play \(letter)",
                 hint: "Plays motion \(isX ? "X, the unknown one" : letter) on the stage.",
-                value: played ? "Played" : "Not played yet", focus: focus, action: action
+                value: playing ? "Playing" : (played ? "Played" : "Not played yet"), focus: focus, action: action
             ) {
                 if playing {
                     rect(0, 0, w, h, fill)
@@ -103,12 +103,14 @@ struct LetterCell: View {
                     letter, HN.f("Bold", layout.letterSize), size: layout.letterSize, color: glyph, x: 16,
                     base: (h + layout.letterSize * 0.714) / 2, tracking: 0,
                     lsb: bearing(letter, "HelveticaNeue-Bold", layout.letterSize))
-                if played && !playing {
+                if played || playing {
                     let size: CGFloat = 11
-                    let text = "PLAYED"
+                    let text = playing ? "PLAYING" : "PLAYED"
+                    // On the filled tile the word and its square take the glyph's colour, which is the one that reads on the fill.
+                    let ink: Color = playing ? glyph : fill
                     let width = hnWidth(text, "HelveticaNeue-Medium", size, tracking: 1.6)
-                    rect(w - 16 - width - 8 - 8, 12 + 1, 8, 8, fill)
-                    label(text, theme, x: w - 16 - width - 1.6, base: 12 + 9, size: size, width: width + 1.6, trailing: true)
+                    rect(w - 16 - width - 8 - 8, 12 + 1, 8, 8, ink)
+                    label(text, theme, x: w - 16 - width - 1.6, base: 12 + 9, size: size, color: playing ? glyph : nil, width: width + 1.6, trailing: true)
                 }
             }
             label("Play \(letter)", theme, x: x + 16, base: layout.labelBase, size: 10.5, color: theme.ink, bold: true)

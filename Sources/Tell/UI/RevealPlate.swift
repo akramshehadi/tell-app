@@ -19,6 +19,10 @@ struct RevealPlate: View {
 
     private let size = Theme.objectSize
 
+    /// The ruler counts the stage's own points, the ones the gap is quoted in, and is stretched to the plate's width.
+    private var ruler: TravelRuler { TravelRuler(travel: travel) }
+    private var pointScale: Double { Double(axis.travel) / max(travel, 1) }
+
     var body: some View {
         let grid = page.grid
         let travelled = min(max(phase - RevealClock.stillness, 0), plate.window)
@@ -31,7 +35,7 @@ struct RevealPlate: View {
             // The interval belongs to the label, so it is set under it; Start and End keep the label's own line, clear of it.
             label("Exposures", theme, x: grid.x(1), base: layout.plateLabelBase - 12, size: 9.5, color: theme.ink, bold: true)
             label(
-                "Position every \(Int((plate.exposureInterval * 1000).rounded())) ms", theme, x: grid.x(1),
+                "Every \(Int((plate.exposureInterval * 1000).rounded())) ms", theme, x: grid.x(1),
                 base: layout.plateLabelBase, size: 9)
             label("Start", theme, x: axis.x0 - 40, base: layout.plateLabelBase - 12, size: 9, width: 80, centered: true)
             label("End", theme, x: axis.x1 - 40, base: layout.plateLabelBase - 12, size: 9, width: 80, centered: true)
@@ -107,8 +111,8 @@ struct RevealPlate: View {
 
     private func drawTravelScale(_ context: GraphicsContext) {
         context.stroke(seg(axis.x0, layout.axisY, axis.x1, layout.axisY), with: .color(theme.ink), lineWidth: 1)
-        for tick in TravelRuler(travel: Double(axis.travel)).ticks {
-            let x = axis.x(tick.offset)
+        for tick in ruler.ticks {
+            let x = axis.x(tick.offset * pointScale)
             context.stroke(
                 seg(x, layout.axisY, x, layout.axisY + (tick.isMajor ? 8 : 4)), with: .color(theme.ink), lineWidth: 1)
         }
@@ -126,9 +130,9 @@ struct RevealPlate: View {
     private var travelLabels: some View {
         ZStack(alignment: .topLeading) {
             label("Travel, pt", theme, x: page.grid.x(1), base: layout.tickLabelBase, size: 9)
-            ForEach(TravelRuler(travel: Double(axis.travel)).labels, id: \.offset) { tick in
+            ForEach(ruler.labels, id: \.offset) { tick in
                 cap(
-                    tick.text, mono(9), size: 9, color: theme.mute, x: axis.x(tick.offset) - 25, base: layout.tickLabelBase,
+                    tick.text, mono(9), size: 9, color: theme.mute, x: axis.x(tick.offset * pointScale) - 25, base: layout.tickLabelBase,
                     width: 50, centered: true)
             }
         }

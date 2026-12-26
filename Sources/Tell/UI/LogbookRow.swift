@@ -1,11 +1,13 @@
 import SwiftUI
 import TellCore
 
-/// One ruled row of the Logbook. Local x is page x minus the content margin plus 12, because a selected row
-/// stands 12 pt wider than the table on each side.
+/// One ruled row of the Logbook. The row is drawn in a frame `overhang` wider than the table on each side, which
+/// leaves room for the focus ring outside the margins; the selected bar itself stops at the margins, and the text
+/// sits `pad` inside the table so it never touches the bar's edge.
 struct LogbookRow: View {
     static let height: CGFloat = 56
     static let overhang: CGFloat = 12
+    static let pad: CGFloat = 12
 
     @Environment(\.theme) private var theme
     @Environment(\.page) private var page
@@ -25,7 +27,7 @@ struct LogbookRow: View {
             .simultaneousGesture(TapGesture().onEnded(select))
             .simultaneousGesture(TapGesture(count: 2).onEnded(open))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(row.date), \(row.result), \(row.specA), \(row.specB), \(row.count)\(row.luck.isEmpty ? "" : ", by luck alone \(row.luck)")")
+            .accessibilityLabel("\(row.date), \(row.result), \(row.specA), \(row.specB), \(row.count)\(row.chance == "\u{2013}" ? "" : ", chance by guessing \(row.chance)")")
             .accessibilityValue(selected ? "Selected" : "")
             .accessibilityHint("Opens the result.")
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
@@ -36,9 +38,9 @@ struct LogbookRow: View {
         let grid = page.grid
         let main = selected ? theme.bg : theme.ink
         let sub = selected ? theme.bg.opacity(0.78) : theme.mute
-        let x = { (column: Int) -> CGFloat in grid.x(column) - grid.margin + Self.overhang }
+        let x = { (column: Int) -> CGFloat in grid.x(column) - grid.margin + Self.overhang + Self.pad }
         let marker: CGFloat = 16
-        let specWidth = grid.w(4) - marker
+        let specWidth = grid.w(5) - marker - Self.pad
         let (resultText, resultSize) = Self.fitBold(row.result, size: 16, avail: grid.w(3) - 8)
         // A date that does not fit one line breaks after the day instead of losing its middle.
         let dateWidth = grid.w(2) - 4
@@ -47,17 +49,17 @@ struct LogbookRow: View {
             return [String(row.date[..<comma.lowerBound]), String(row.date[comma.upperBound...])]
         }()
         let dateFit = fitLine(dateLines[0], size: 11, avail: dateWidth, floor: 9.5)
-        let count = fitLine(row.count, size: 11, avail: grid.w(2) - 4)
+        let count = fitLine(row.count, size: 11, avail: grid.w(1) + 2 * Grid.gutter - 4)
         let specA = Self.fitSpec(row.specA, avail: specWidth)
         let specB = Self.fitSpec(row.specB, avail: specWidth)
 
         return ZStack(alignment: .topLeading) {
             if selected {
-                rect(0, 0, grid.content + 2 * Self.overhang, Self.height, theme.ink)
+                rect(Self.overhang, 0, grid.content, Self.height, theme.ink)
                 if focused {
                     Rectangle().strokeBorder(theme.ink, lineWidth: 2)
-                        .frame(width: grid.content + 2 * Self.overhang + 8, height: Self.height + 8)
-                        .offset(x: -4, y: -4).accessibilityHidden(true)
+                        .frame(width: grid.content + 8, height: Self.height + 8)
+                        .offset(x: Self.overhang - 4, y: -4).accessibilityHidden(true)
                 }
             } else if showsRule {
                 rect(Self.overhang, 0, grid.content, 1, theme.hair)
@@ -71,8 +73,8 @@ struct LogbookRow: View {
             cap(specA.text, mono(specA.size), size: specA.size, color: main, x: x(6) + marker, base: 25)
             cap("B", mono(specB.size, .medium), size: specB.size, color: sub, x: x(6), base: 43)
             cap(specB.text, mono(specB.size), size: specB.size, color: main, x: x(6) + marker, base: 43)
-            cap(count.text, mono(count.size), size: count.size, color: main, x: x(10), base: 33)
-            cap(row.luck, mono(11, .medium), size: 11, color: main, x: x(12), base: 33, width: grid.w(1), trailing: true)
+            cap(count.text, mono(count.size), size: count.size, color: main, x: x(11) - Self.pad - Grid.gutter, base: 33)
+            cap(row.chance, mono(11, .medium), size: 11, color: main, x: x(12) - 2 * Self.pad, base: 33, width: grid.w(1), trailing: true)
         }
     }
 

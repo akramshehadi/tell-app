@@ -137,3 +137,24 @@ Chosen: `stop-run-2`. The staged icon set is in `design/icon/appiconset/`. It st
 - Exposures on the dark plate went from 0.28 to 0.62 opacity. They were not legible on the dark ground.
 - The Save panel opens in the data directory when one is given on the command line, so test runs stay inside the project. A normal launch uses the system default.
 - The computer-use tool refuses to press Save in a Save panel it cannot read the folder of. The panel was seen with the right name and folder, and the write itself is covered by the self-test. Pressing Save in the real panel goes in `NEEDS_HUMAN.md`.
+
+## D16. Round 1 wording and behaviour choices (2026-12-26)
+
+- The p-value is shown as "BY LUCK ALONE 39%" on the result and as LUCK in the Logbook. Both reviewers read "P" and "p = 0.387" as jargon. The exact p stays in the copied text, where people who want it will look.
+- "You were guessing." and "Too close to call." carry a second sentence that says what the verdict means for the person. A verdict with no consequence read as a scold.
+- A play counts only once its motion has settled. A play cut short by the next key shows "A was cut short. Play it again." Counting a motion nobody saw to the end would make the test lie.
+- A Limit test stops early at the floor (8 right in a row at the smallest step) and at the ceiling (5 wrong in a row at the largest). Forty rounds of a test that cannot move is a punishment, and the result says which wall was hit.
+- Window titles use a middle dot ("Tell · Bench").
+- Full screen keeps the system shortcut (Globe-F). Adding a second, private shortcut would fight the system menu item.
+
+## D17. Round 2 wording and behaviour choices (2026-12-26)
+- The test picker reads "Blind test" and "Limit". "Tell" is the app's name only. A first-time reader met "Tell" as brand, header label and test name and could not tell which was meant.
+- "Turn" replaces "reversal" everywhere a person reads it. The definition lives in the Bench footnote and in Help.
+- "CHANCE BY GUESSING" (short form "CHANCE") replaces "BY LUCK ALONE". This supersedes the D16 wording. "By luck alone 61%" read as "I was 61% lucky".
+- `x` plays X, beside Space. A person who sees a tile named X presses X.
+- Run again from the Logbook loads that entry's pair into the Bench, so ending the test lands on the pair just tested.
+- The ceiling headline is "Not felt at 100%." with the vermilion stop like every other verdict.
+- The Limit Bench says "Uses spec A only. B is A with the duration changed."
+- The line that says what Tell is shows on a first launch only, until the specs are edited. A returning user does not need it and the Bench is tight at 860x580.
+- Snapshot mode writes `layout-report.json` and fails loudly when a view leaves the window. Clipped bars were found by eye twice, so the check is now structural.
+- Each round's X is an independent coin flip, not a balanced shuffle. Balancing would let a person count answers and guess the last rounds, which would break the binomial verdict.

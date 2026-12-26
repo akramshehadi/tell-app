@@ -12,19 +12,20 @@ final class ResultTextTests: XCTestCase {
         let text = ResultText.tell(
             tellResult(correct: 11, verdict: .canTell),
             a: ".spring(response: 0.35, dampingFraction: 0.8)",
-            b: ".spring(response: 0.30, dampingFraction: 0.8)")
+            b: ".spring(response: 0.30, dampingFraction: 0.8)", refreshRate: 160)
         XCTAssertEqual(text, """
         Tell: blind test, 12 rounds
         A  .spring(response: 0.35, dampingFraction: 0.8)
         B  .spring(response: 0.30, dampingFraction: 0.8)
         11 of 12 correct, p = 0.003. You can tell.
         Largest gap 75 pt · 9.4% of the travel, at 100 ms.
+        160 Hz display.
         """)
     }
 
     func testTheGapIsReportedAgainstTheTravelTheTestUsed() {
         let result = tellResult(correct: 11, verdict: .canTell)
-        XCTAssertTrue(ResultText.tell(result, a: "a", b: "b", travel: 500).contains("Largest gap 47 pt · 9.4% of the travel, at 100 ms."))
+        XCTAssertTrue(ResultText.tell(result, a: "a", b: "b", travel: 500, refreshRate: 60).contains("Largest gap 47 pt · 9.4% of the travel, at 100 ms."))
         XCTAssertEqual(ResultText.gapLine(Gap(maxDifference: 0.096, time: 0.098, window: 0.5), travel: 800), "77 pt · 9.6% of the travel, at 98 ms")
         XCTAssertEqual(ResultText.gapLine(Gap(maxDifference: 0.001, time: 0.05, window: 0.5), travel: 800), "<1 pt · 0.1% of the travel, at 50 ms")
     }
@@ -34,35 +35,38 @@ final class ResultTextTests: XCTestCase {
         XCTAssertEqual(ResultText.verdictNote(.guessing, rounds: 12), "For you, on this display, these two are the same motion.")
         XCTAssertEqual(ResultText.verdictNote(.tooClose, rounds: 12), "Run it again with 24 rounds to settle it.")
         XCTAssertEqual(ResultText.verdictNote(.tooClose, rounds: 24), "Even 24 rounds did not settle it.")
-        let copy = ResultText.tell(tellResult(correct: 6, verdict: .guessing), a: "A", b: "B")
+        let copy = ResultText.tell(tellResult(correct: 6, verdict: .guessing), a: "A", b: "B", refreshRate: 60)
         XCTAssertTrue(copy.contains("You were guessing. For you, on this display, these two are the same motion."))
     }
 
     func testTellTooCloseAndGuessing() {
-        XCTAssertEqual(ResultText.tell(tellResult(correct: 9, verdict: .tooClose), a: "A", b: "B"), """
+        XCTAssertEqual(ResultText.tell(tellResult(correct: 9, verdict: .tooClose), a: "A", b: "B", refreshRate: 160), """
         Tell: blind test, 12 rounds
         A  A
         B  B
         9 of 12 correct, p = 0.073. Too close to call. Run it again with 24 rounds to settle it.
         Largest gap 75 pt · 9.4% of the travel, at 100 ms.
+        160 Hz display.
         """)
-        XCTAssertEqual(ResultText.tell(tellResult(correct: 6, verdict: .guessing), a: "A", b: "B"), """
+        XCTAssertEqual(ResultText.tell(tellResult(correct: 6, verdict: .guessing), a: "A", b: "B", refreshRate: 160), """
         Tell: blind test, 12 rounds
         A  A
         B  B
         6 of 12 correct, p = 0.613. You were guessing. For you, on this display, these two are the same motion.
         Largest gap 75 pt · 9.4% of the travel, at 100 ms.
+        160 Hz display.
         """)
     }
 
     func testTellAllCorrectAndIdenticalSpecs() {
         let result = tellResult(correct: 12, verdict: .canTell, gap: Gap(maxDifference: 0, time: 0, window: 0.5))
-        XCTAssertEqual(ResultText.tell(result, a: "x", b: "x"), """
+        XCTAssertEqual(ResultText.tell(result, a: "x", b: "x", refreshRate: 120), """
         Tell: blind test, 12 rounds
         A  x
         B  x
         12 of 12 correct, p = < 0.001. You can tell.
         The two never differ.
+        120 Hz display.
         """)
     }
 
@@ -72,8 +76,8 @@ final class ResultTextTests: XCTestCase {
             ResultText.limit(result, reference: .linear(duration: 0.3), referenceText: "linear 300ms", refreshRate: 120), """
             Limit: smallest change you can feel, duration
             linear 300ms
-            You can feel a 9.0% change in duration. At 300 ms that is 27 ms.
-            22 trials, 8 reversals, 120 Hz display.
+            You can feel 9.0% in duration. A settles in 300 ms. You notice a 27 ms change (9.0%).
+            22 trials, 8 turns, 120 Hz display.
             """)
     }
 
@@ -83,39 +87,44 @@ final class ResultTextTests: XCTestCase {
         XCTAssertEqual(ResultText.limit(result, reference: reference, refreshRate: 60), """
         Limit: smallest change you can feel, bounce
         .spring(response: 0.35, dampingFraction: 0.8)
-        You can feel a change of 0.12 in bounce.
-        30 trials, 8 reversals, 60 Hz display.
+        You can feel 12% in bounce. A has damping 0.80. You notice a change to 0.68 (12%).
+        30 trials, 8 turns, 60 Hz display.
         """)
+    }
+
+    func testTheCopiedTellResultNamesTheDisplayRate() {
+        let text = ResultText.tell(tellResult(correct: 11, verdict: .canTell), a: "a", b: "b", refreshRate: 119.88)
+        XCTAssertTrue(text.hasSuffix("\n120 Hz display."), text)
     }
 
     func testLimitPinnedResults() {
         let reference = MotionSpec.linear(duration: 0.3)
         let floor = LimitResult(threshold: 0.005, dimension: .duration, trials: 40, reversals: 0, hitCeiling: false, hitFloor: true)
         XCTAssertTrue(ResultText.limit(floor, reference: reference, refreshRate: 60)
-            .contains("Below 0.5% in duration. You felt every change this test can make. At 300 ms, 0.5% is 2 ms."))
+            .contains("Below 0.5% in duration. You felt every change this test can make. At 300 ms, 0.5% is 2 ms. The last rounds were at the smallest change Tell can make."))
         let ceiling = LimitResult(threshold: 1, dimension: .duration, trials: 40, reversals: 0, hitCeiling: true, hitFloor: false)
         XCTAssertTrue(ResultText.limit(ceiling, reference: reference, refreshRate: 60)
-            .contains("Not felt, even at 100% in duration."))
+            .contains("Not felt at 100% in duration. Even double the duration went unnoticed. Try a longer animation, or run the blind test on two specs you believe differ. The last rounds were at the largest change Tell can make."))
         let bounceCeiling = LimitResult(threshold: 0.75, dimension: .bounce, trials: 40, reversals: 0, hitCeiling: true, hitFloor: false)
         XCTAssertTrue(ResultText.limit(bounceCeiling, reference: .spring(response: 0.3, dampingRatio: 0.8), refreshRate: 60)
-            .contains("Not felt, even at 75% in bounce."))
+            .contains("Not felt at 75% in bounce."))
     }
 
-    func testLimitUsesAnBeforeEightAndElevenAndOnePrecision() {
+    func testLimitUsesOnePrecisionEverywhere() {
         let reference = MotionSpec.linear(duration: 0.3)
         func text(_ threshold: Double) -> String {
             ResultText.limit(
                 LimitResult(threshold: threshold, dimension: .duration, trials: 22, reversals: 8, hitCeiling: false, hitFloor: false),
                 reference: reference, refreshRate: 60)
         }
-        XCTAssertTrue(text(0.084).contains("You can feel an 8.4% change in duration."))
-        XCTAssertTrue(text(0.109).contains("You can feel an 11% change in duration. At 300 ms that is 33 ms."))
-        XCTAssertTrue(text(0.12).contains("You can feel a 12% change in duration."))
+        XCTAssertTrue(text(0.084).contains("You can feel 8.4% in duration. A settles in 300 ms. You notice a 25 ms change (8.4%)."))
+        XCTAssertTrue(text(0.109).contains("You can feel 11% in duration. A settles in 300 ms. You notice a 33 ms change (11%)."))
+        XCTAssertTrue(text(0.12).contains("You can feel 12% in duration."))
     }
 
     func testNumbersIgnoreTheCurrentLocale() {
         // The formatter is pinned to en_US_POSIX, so the decimal separator is always a point.
-        let text = ResultText.tell(tellResult(correct: 11, verdict: .canTell), a: "a", b: "b")
+        let text = ResultText.tell(tellResult(correct: 11, verdict: .canTell), a: "a", b: "b", refreshRate: 60)
         XCTAssertTrue(text.contains("9.4%"))
         XCTAssertTrue(text.contains("p = 0.003"))
     }

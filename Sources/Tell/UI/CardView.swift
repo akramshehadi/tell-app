@@ -5,6 +5,8 @@ import TellCore
 /// final state, with both specs set in full and a line of provenance in place of the buttons.
 struct CardView: View {
     static let size = CGSize(width: 1200, height: 750)
+    /// The strip under the strokes that holds the specs in full and the provenance line.
+    private static let foot: CGFloat = 120
     private static let page = Page(size: CGSize(width: 1200, height: size.height + Page.titleBar))
 
     let entry: LogEntry
@@ -39,14 +41,14 @@ struct CardView: View {
             let plate = PlateGeometry(a: a, b: b, exposureCount: 14, travel: Double(axis.travel))
             let clock = RevealClock(window: plate.window, rounds: result.rounds)
             let headline = Headline(verdict: result.verdict, width: page.grid.content, rounds: result.rounds)
-            let layout = RevealLayout(page: page, headlineFit: headline.fittingSize, hasNote: headline.note != nil)
+            let layout = RevealLayout(page: page, headlineFit: headline.fittingSize, hasNote: headline.note != nil, foot: Self.foot)
             RevealContent(
                 a: a, b: b, aText: aText, bText: bText, result: result, travel: entry.travel, plate: plate, axis: axis, layout: layout, clock: clock,
                 headline: headline, phase: .infinity, showsSpecs: false)
         case let .limit(reference, _, result):
             let summary = LimitText.summary(result, reference: reference)
             let fit = LimitLayout.fittingSize(summary.headline, width: page.grid.content)
-            LimitContent(result: result, summary: summary, layout: LimitLayout(page: page, headlineFit: fit))
+            LimitContent(result: result, summary: summary, layout: LimitLayout(page: page, headlineFit: fit, hasStopped: summary.stopped != nil))
         }
     }
 
@@ -54,7 +56,7 @@ struct CardView: View {
     private func specBase(page: Page) -> CGFloat {
         guard case let .tell(_, _, _, _, result) = entry.kind else { return page.height - 90 }
         let headline = Headline(verdict: result.verdict, width: page.grid.content, rounds: result.rounds)
-        let layout = RevealLayout(page: page, headlineFit: headline.fittingSize, hasNote: headline.note != nil)
+        let layout = RevealLayout(page: page, headlineFit: headline.fittingSize, hasNote: headline.note != nil, foot: Self.foot)
         return layout.strokeBottom + 38
     }
 

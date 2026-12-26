@@ -140,11 +140,11 @@ struct TestView: View {
     private func footer(_ grid: Grid, _ layout: TestLayout, limit: Bool) -> some View {
         let tracking: CGFloat = 1.6
         let rounds = model.tell?.rounds ?? model.draft.rounds
-        let round = limit ? "Round \(limitAnswered + 1)  \u{00B7}  Reversal \(model.limit?.reversals ?? 0) of \(LimitSession.maxReversals)"
+        let round = limit ? "Round \(limitAnswered + 1)  \u{00B7}  Turn \(model.limit?.reversals ?? 0) of \(LimitSession.maxReversals)"
             : "Round \(min((model.tell?.currentIndex ?? 0) + 1, rounds)) of \(rounds)"
         let ends = "  \u{00B7}  Esc ends the test"
         let right = limit
-            ? "Ends after \(LimitSession.maxReversals) changes of direction, \(LimitSession.maxTrials) rounds at most."
+            ? "Ends after \(LimitSession.maxReversals) turns, \(LimitSession.maxTrials) rounds at most."
             : "Nothing is marked right or wrong until the end."
         return Surface {
             cap(

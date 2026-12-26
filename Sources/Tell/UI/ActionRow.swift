@@ -9,7 +9,7 @@ struct ActionItem: Identifiable {
     /// Shown under the row and read as the hint while the action is disabled.
     var reason: String?
     let hint: String
-    /// A grey line under the title that says what the action does to the test.
+    /// A grey note after the title that says what the action does to the test, when the cell has room for it.
     var caption: String?
     let action: () -> Void
 }
@@ -49,15 +49,17 @@ struct ActionRow: View {
                     hint: item.reason ?? item.hint, mark: .underline, focus: focus,
                     action: item.action
                 ) {
-                    let middle = (height - 1) / 2
-                    let captioned = item.caption != nil
-                    cap(
-                        item.title, HN.f("Medium", 15), size: 15, color: item.enabled ? theme.ink : theme.mute, x: 12,
-                        base: captioned ? middle - 3 : middle + 5.5)
+                    let base = (height - 1) / 2 + 5.5
+                    cap(item.title, HN.f("Medium", 15), size: 15, color: item.enabled ? theme.ink : theme.mute, x: 12, base: base)
                     if let caption = item.caption {
-                        cap(caption, mono(10.5), size: 10.5, color: theme.mute, x: 12, base: middle + 14)
+                        // Beside the title on its baseline, and left out when the cell is too narrow to hold it clear of the keys.
+                        let start = 12 + hnWidth(item.title, "HelveticaNeue-Medium", 15) + 8
+                        let keys = textWidth(item.keys, NSFont.systemFont(ofSize: 11, weight: .medium))
+                        if start + hnWidth(caption, "HelveticaNeue", 11) + 12 <= w - keys {
+                            cap(caption, HN.f("Regular", 11), size: 11, color: theme.mute, x: start, base: base)
+                        }
                     }
-                    shortcutHint(item.keys, theme, x: 12, base: captioned ? middle - 4.5 : middle + 4, width: w)
+                    shortcutHint(item.keys, theme, x: 12, base: base - 1.5, width: w)
                 }
             }
             if let reason = items.first(where: { !$0.enabled })?.reason, live {

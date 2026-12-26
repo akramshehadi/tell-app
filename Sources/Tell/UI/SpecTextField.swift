@@ -24,6 +24,7 @@ struct SpecTextField: NSViewRepresentable {
         field.cell?.wraps = true
         field.maximumNumberOfLines = 2
         field.showsTruncation(true)
+        field.clipsEditor()
         field.delegate = context.coordinator
         field.onFocusChange = { context.coordinator.parent.onFocusChange($0) }
         field.onPasteLines = { context.coordinator.parent.onPasteLines($0) }
@@ -49,6 +50,7 @@ struct SpecTextField: NSViewRepresentable {
         func controlTextDidChange(_ notification: Notification) {
             guard let field = notification.object as? NSTextField else { return }
             if parent.text != field.stringValue { parent.text = field.stringValue }
+            (field as? SpecNSTextField)?.scrollsWhenTooLong()
         }
 
         func controlTextDidEndEditing(_ notification: Notification) { parent.onFocusChange(false) }
@@ -74,6 +76,7 @@ final class SpecNSTextField: NSTextField {
         let accepted = super.becomeFirstResponder()
         if accepted {
             showsTruncation(false)
+            scrollsWhenTooLong()
             onFocusChange?(true)
             (currentEditor() as? NSTextView)?.insertionPointColor = NSColor(hex: 0xE03A1E)
         }
@@ -83,6 +86,38 @@ final class SpecNSTextField: NSTextField {
     override func textDidEndEditing(_ notification: Notification) {
         super.textDidEndEditing(notification)
         showsTruncation(true)
+        isScrolling = false
+    }
+
+    private var isScrolling = false
+
+    /// The field editor draws every line it has, so without a clip a long spec spills over what sits around the
+    /// field. The field's own frame, two lines at a narrow width and one at a wide one, is all that shows.
+    func clipsEditor() {
+        wantsLayer = true
+        layer?.masksToBounds = true
+    }
+
+    /// While a spec is edited, one that no longer fits the two lines scrolls along a single line inside the frame,
+    /// which keeps the caret in view; shorter ones wrap again.
+    func scrollsWhenTooLong() {
+        guard currentEditor() != nil else { return }
+        let overflows = Self.lineCount(stringValue, width: bounds.width) > 2
+        guard overflows != isScrolling else { return }
+        isScrolling = overflows
+        lineBreakMode = overflows ? .byClipping : .byWordWrapping
+        cell?.wraps = !overflows
+        cell?.isScrollable = overflows
+    }
+
+    static func lineCount(_ text: String, width: CGFloat) -> Int {
+        let cell = NSTextFieldCell(textCell: text)
+        cell.font = nsMono(14, .medium)
+        cell.wraps = true
+        cell.isScrollable = false
+        cell.lineBreakMode = .byWordWrapping
+        let height = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: 10_000)).height
+        return Int((height / 17).rounded())
     }
 
     /// A long spec wraps onto a second line and is never cut in the middle. Only a spec too long even for two

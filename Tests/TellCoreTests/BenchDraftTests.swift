@@ -13,13 +13,13 @@ final class BenchDraftTests: XCTestCase {
 
     func testBlockedWhenAIsUnreadable() {
         let draft = BenchDraft(aText: "nonsense", bText: other)
-        XCTAssertEqual(draft.readiness, .blocked(reason: "Spec A cannot be read."))
+        XCTAssertEqual(draft.readiness, .blocked(reason: "Fix spec A to begin."))
         XCTAssertNil(draft.gap)
     }
 
     func testBlockedWhenBIsUnreadableInTellButNotInLimit() {
         var draft = BenchDraft(aText: spring, bText: "nonsense")
-        XCTAssertEqual(draft.readiness, .blocked(reason: "Spec B cannot be read."))
+        XCTAssertEqual(draft.readiness, .blocked(reason: "Fix spec B to begin."))
         draft.mode = .limit
         XCTAssertEqual(draft.readiness, .ready, "Limit has no B")
     }

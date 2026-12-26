@@ -27,8 +27,11 @@ Read this first after any restart. Continue from "Next", do not start over.
   - Layer 3 done (Limit test and result, Logbook, Save Card, Settings, Help, About, menus, accessibility pass, issues 3, 4, 5, 7). Verified by me on 2026-12-26: build clean with no warnings, 172 TellCore tests pass, `-TellSnapshot` writes 49 PNGs. In the real app I saw: empty Bench with calm prompts, Examples menu loading a pair, Limit layout, a Limit test starting from Test > Begin, End Test confirmation, Logbook list, open entry with reveal, Delete and Undo Delete Entry, Save Card panel (name and folder right, Save not pressed, see NEEDS_HUMAN 5), Help and Settings windows, About panel, the last pair restored after quit and relaunch.
 - Phase 4 (test, fix, polish) in progress.
   - Round 1 testing done by me on 2026-12-26 with real mouse and key input: typed two specs, began with Return, played with keys and clicks, answered with arrows and clicks, ended a test with ⌘. and confirmed, ⌘1 and ⌘2, full screen from the View menu, quit and relaunch restore, light mode (`-NSRequiresAquaSystemAppearance YES`), a whole Limit session by hand (23 rounds, 8 reversals, "You can feel 83%."), Copy result (clipboard read back), window dragged to its minimum size. Idle at the result screen: 0.0% CPU, 104 MB.
-  - Round 1 findings: Format menu is back (issue 8), focus marks read as state, a cut-short play stalls the test with almost no hint, "a 83% change", the largest gap changes with window width, plus the two reviews (first-time user, designer). All sent to one implementer as items 1 to 18. Its work is not yet verified.
-  - To do after it reports: verify build, tests, snapshots and the real app myself, close issues in `ISSUES.md`, commit, then round 2.
+  - Round 1 findings (18 items) fixed by one implementer, verified by me (build clean, 182 tests, self-test, 49 snapshots) and committed as 06d8c44. Frame survey: 1 late frame in 18343 over 200 plays at 160 Hz.
+  - Round 2 hand test done by me on 2026-12-26 in dark and light: cut-short notice, focus marks, no Format menu during a test, a whole 12-round Tell test, old Logbook entry with the 800 pt fallback, Run again, End test, bad input (bad curve, 178 characters, CSS keyword), Undo in the spec field, rapid key mashing, Settings 12 and 24, Save Card panel, Copy result, minimum window with a wrapped spec field, relaunch restore. Idle 0.0% CPU, 116 to 127 MB. No error lines in the log.
+  - Round 2 performance, measured by me: a second 200-play survey had 0 late frames in 18384 at 160 Hz (worst gap 6.3 ms against a 6.25 ms period). Memory fell from 107 MB to 51 MB over the run, so no growth. About 2% CPU while playing.
+  - Round 2 findings are rows 32 to 59 in `ISSUES.md` (my hand test plus the designer and first-time-user reviews). All sent to one fresh implementer as items F1 to F4, L1 to L7, S1 to S4, W1 to W6, plus a layout report in `-TellSnapshot` that fails when content does not fit its window. Its work was verified by me and committed.
+  - To do after it reports: verify build, tests, self-test, `layout-report.json`, snapshots as montages and the real app myself, close issues, commit, then round 3.
 
 ## How to build and test
 
@@ -38,8 +41,10 @@ Read this first after any restart. Continue from "Next", do not start over.
 
 ## Next
 
-1. Phase 4 round 1: real mouse and keyboard input (full-screen control tools), finish a Limit session by hand, light mode in the real app, resize and full screen, measure late-frame rate over a large sample (issue 1), idle CPU and memory, fix issues 11, 12, 13, two fresh-eyes reviews. Log everything in `ISSUES.md`.
-2. Rounds 2 to 5, each a full pass, until one round finds no functional bug and no embarrassing visual flaw.
+Round 2 is done and committed. Verified by me: clean build with no warnings, 183 core tests pass, self-test passes, 65 snapshots with an empty layout report, and a hand pass in the real app (first launch, a full 12-round test won 12 of 12, Make It Harder, Logbook open and back, Copy Result, Run again, Help, About).
+
+1. Round 3: fix rows 60 to 64 in `ISSUES.md` (parser drops modifiers, overshoot bleeds off the plate, Replay Reveal off in an open Logbook entry, Bench chart cuts the longer motion, small visual points). Fresh hand test, break attempts, perf, two fresh reviewers, a fresh `implementer`, my own check, commit.
+2. Rounds 4 and 5 at least, each a full pass, until one round finds no functional bug and no embarrassing visual flaw.
 3. Deliver: clean-checkout build, README, NEEDS_HUMAN.md, final screenshots of the real app.
 
 ## Known issues
@@ -49,4 +54,4 @@ Read this first after any restart. Continue from "Next", do not start over.
 - The Limit result headline differs between `design/REFINE_SPEC.md` ("You can feel 9%.") and `docs/APP_SPEC.md`. Use the short headline with the long sentence under it.
 - A play can still drop one frame now and then on the 160 Hz display (2 of 14 in one self-test). It is discarded and replayed. Measure the rate in Phase 4 round 1 (issue 1).
 - The Dock caches a generic icon for the `dd/` build path. Judge the icon from a copy at a fresh path.
-- ⌃⌘F sent as a key chord did not enter full screen in one try. The menu item works. Recheck in round 2.
+- The full screen shortcut is the system Globe-F, which my tools cannot press. The menu item works. In `NEEDS_HUMAN.md` as item 6.

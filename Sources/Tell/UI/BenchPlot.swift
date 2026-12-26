@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import TellCore
 
@@ -66,10 +67,15 @@ struct BenchPlot: View {
             }
             ticks(X: X, Y: Y)
             if showsB, let gap, b != nil, gap.time <= Self.tMax {
-                cap(
-                    String(format: "Furthest apart: %.1f%% of the travel at %d ms", gap.maxDifference * 100, Int((gap.time * 1000).rounded())),
-                    HN.n("Bold", 13), size: 13, color: theme.accent, x: X(gap.time) + 14, base: yB - 34)
-                .accessibilityHidden(true)
+                let words = String(format: "Furthest apart: %.1f%% of the travel at %d ms", gap.maxDifference * 100, Int((gap.time * 1000).rounded()))
+                let width = textWidth(words, NSFont(name: "HelveticaNeue-Bold", size: 13) ?? .boldSystemFont(ofSize: 13))
+                let gx = X(gap.time)
+                // Beside the bracket, on the side that has room, with the ground knocked out so no gridline runs through it.
+                let onRight = gx + 14 + width + 6 <= page.grid.right
+                let x = onRight ? gx + 14 : gx - 14 - width
+                rect(x - 5, yB - 34 - 13, width + 10, 20, theme.bg)
+                cap(words, HN.n("Bold", 13), size: 13, color: theme.accent, x: x, base: yB - 34)
+                    .accessibilityHidden(true)
             }
         }
         .accessibilityElement(children: .ignore)

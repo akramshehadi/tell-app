@@ -112,6 +112,37 @@ enum SelfTestProbes {
         return labels
     }
 
+    /// Whether every spec field cuts what it draws at its own frame, and, edited with a spec too long for its two
+    /// lines, scrolls inside that frame instead of drawing the rest over its surroundings.
+    @MainActor static func specFieldsStayInsideTheirFrame(in window: NSWindow?) -> Bool {
+        var fields: [SpecNSTextField] = []
+        func walk(_ view: NSView) {
+            if let field = view as? SpecNSTextField { fields.append(field) }
+            view.subviews.forEach(walk)
+        }
+        if let root = window?.contentView { walk(root) }
+        guard let field = fields.first, fields.allSatisfy({ $0.layer?.masksToBounds == true }) else { return false }
+        let original = field.stringValue
+        defer {
+            field.stringValue = original
+            window?.makeFirstResponder(nil)
+        }
+        guard window?.makeFirstResponder(field) == true else { return false }
+        field.stringValue = String(repeating: "0.25, ", count: 40)
+        field.scrollsWhenTooLong()
+        guard field.cell?.isScrollable == true else { return false }
+        field.stringValue = original
+        field.scrollsWhenTooLong()
+        return field.cell?.isScrollable == false
+    }
+
+    /// A key press as the key monitor would see it, for probing the keys without a person at the keyboard.
+    static func keyDown(_ character: String, keyCode: UInt16) -> NSEvent? {
+        NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+            characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: keyCode)
+    }
+
     /// Presses the first element with this label, as VoiceOver would. False when there is none or it cannot be pressed.
     static func press(_ label: String, in window: NSWindow?) -> Bool {
         guard let node = nodes(in: window).first(where: { $0.label == label }),

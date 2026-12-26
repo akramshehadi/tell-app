@@ -9,9 +9,11 @@ public struct LimitSummary: Equatable, Sendable {
     /// The display line without its full stop, which the screen sets in vermilion.
     public let headline: String
     public let detail: String
-    /// `8.9 %` for the table, or the words for a floor or ceiling.
+    /// One line on why a floor or ceiling result ended where it did, nil for a measured threshold.
+    public let stopped: String?
+    /// `8.9%` for the table, or the words for a floor or ceiling.
     public let thresholdCell: String
-    /// The same cell split for the table's big figure and its small unit: `8.9` and ` %`, `<0.5` and ` %`, `None` and ``.
+    /// The same cell split for the table's big figure and its small unit: `8.9` and `%`, `<0.5` and `%`, `None` and ``.
     public let thresholdValue: String
     public let thresholdUnit: String
     /// Duration only, and only for a measured threshold.
@@ -26,8 +28,15 @@ public enum LimitText {
     public static func summary(_ result: LimitResult, reference: MotionSpec) -> LimitSummary {
         if result.hitCeiling {
             let largest = percentText(result.threshold)
+            let advice = "Try a different spec as A, or run the blind test on two specs you believe differ."
+            let detail: String
+            switch result.dimension {
+            case .duration: detail = "Even double the duration went unnoticed. Try a longer animation, or run the blind test on two specs you believe differ."
+            case .bounce: detail = "Even the least damped version of A went unnoticed. \(advice)"
+            }
             return LimitSummary(
-                outcome: .ceiling, headline: "Not felt, even at \(largest)", detail: "This test could not find your limit.",
+                outcome: .ceiling, headline: "Not felt at \(largest)", detail: detail,
+                stopped: stopNote(result, run: LimitSession.ceilingRun, wrong: true),
                 thresholdCell: "Not found", thresholdValue: "None", thresholdUnit: "", millisecondsCell: nil, thresholdLabel: "Not felt")
         }
         if result.hitFloor {
@@ -44,28 +53,48 @@ public enum LimitText {
             }
             return LimitSummary(
                 outcome: .floor, headline: "Below \(floor)", detail: "You felt every change this test can make. \(change)",
-                thresholdCell: "Below \(Format.trimmed(floorPercent, 1)) %",
-                thresholdValue: "<\(Format.trimmed(floorPercent, 1))", thresholdUnit: " %", millisecondsCell: nil, thresholdLabel: "Below \(floor)")
+                stopped: stopNote(result, run: LimitSession.floorRun, wrong: false),
+                thresholdCell: "Below \(Format.trimmed(floorPercent, 1))%",
+                thresholdValue: "<\(Format.trimmed(floorPercent, 1))", thresholdUnit: "%", millisecondsCell: nil, thresholdLabel: "Below \(floor)")
         }
         let percent = percentText(result.threshold)
         let value = String(percent.dropLast())
-        let article = article(before: percent)
         switch result.dimension {
         case .duration:
             let milliseconds = reference.settlingDuration * 1000
             let change = Format.fixed(result.threshold * milliseconds, 0)
             return LimitSummary(
                 outcome: .measured, headline: "You can feel \(percent)",
-                detail: "\(article) \(percent) change in duration. At \(Format.fixed(milliseconds, 0)) ms that is \(change) ms.",
-                thresholdCell: "\(value) %", thresholdValue: value,
-                thresholdUnit: " %", millisecondsCell: "\(change) ms", thresholdLabel: percent)
+                detail: "A settles in \(Format.fixed(milliseconds, 0)) ms. You notice a \(change) ms change (\(percent)).",
+                stopped: nil, thresholdCell: "\(value)%", thresholdValue: value,
+                thresholdUnit: "%", millisecondsCell: "\(change) ms", thresholdLabel: percent)
         case .bounce:
+            let detail: String
+            if case let .spring(_, ratio) = reference {
+                detail = "A has damping \(Format.fixed(ratio, 2)). You notice a change to \(Format.fixed(max(ratio - result.threshold, 0), 2)) (\(percent))."
+            } else {
+                detail = "You notice a \(percent) change in bounce."
+            }
             return LimitSummary(
-                outcome: .measured, headline: "You can feel \(percent)",
-                detail: ["\(article) \(percent) change in bounce.", dampingSentence(result, reference: reference)].compactMap { $0 }.joined(separator: " "),
-                thresholdCell: "\(value) %", thresholdValue: value,
-                thresholdUnit: " %", millisecondsCell: nil, thresholdLabel: percent)
+                outcome: .measured, headline: "You can feel \(percent)", detail: detail, stopped: nil,
+                thresholdCell: "\(value)%", thresholdValue: value,
+                thresholdUnit: "%", millisecondsCell: nil, thresholdLabel: percent)
         }
+    }
+
+    /// Why the staircase ended before it found a turn: the run that stops it, or, when it ran out of rounds on the
+    /// bound, where its last rounds sat.
+    private static func stopNote(_ result: LimitResult, run: Int, wrong: Bool) -> String {
+        let end = wrong ? "largest" : "smallest"
+        if result.trials < LimitSession.maxTrials {
+            return "Stopped early. You were \(wrong ? "wrong" : "right") \(number(run)) times in a row at the \(end) change Tell can make."
+        }
+        return "The last rounds were at the \(end) change Tell can make."
+    }
+
+    private static func number(_ count: Int) -> String {
+        let words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+        return words.indices.contains(count) ? words[count] : String(count)
     }
 
     /// The staircase plot as one spoken sentence group, for VoiceOver and for the saved card's description.
@@ -79,7 +108,7 @@ public enum LimitText {
         ]
         if !result.reversalRounds.isEmpty {
             let rounds = result.reversalRounds.map { String($0 + 1) }.joined(separator: ", ")
-            parts.append("It turned around at rounds \(rounds).")
+            parts.append("It turned at rounds \(rounds).")
         }
         parts.append(summary.outcome == .ceiling ? "\(summary.headline)." : "Threshold \(summary.thresholdLabel).")
         return parts.joined(separator: " ")
@@ -87,16 +116,4 @@ public enum LimitText {
 
     /// One decimal below 10%, whole from 10%: `0.7%`, `8.9%`, `11%`.
     public static func percentText(_ fraction: Double) -> String { Format.percent(fraction * 100) }
-
-    /// `An` before a percentage read aloud with a vowel first: 8, 11, 18 and the eighties. `A` otherwise.
-    public static func article(before percentText: String) -> String {
-        let whole = Int(percentText.prefix { $0.isNumber }) ?? 0
-        return whole == 8 || whole == 11 || whole == 18 || (80...89).contains(whole) ? "An" : "A"
-    }
-
-    /// The absolute figure for bounce: the damping ratio of the reference against the one that was just noticeable.
-    private static func dampingSentence(_ result: LimitResult, reference: MotionSpec) -> String? {
-        guard case let .spring(_, ratio) = reference else { return nil }
-        return "Damping \(Format.fixed(ratio, 2)) against \(Format.fixed(max(ratio - result.threshold, 0), 2))."
-    }
 }

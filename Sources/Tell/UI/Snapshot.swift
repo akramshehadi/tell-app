@@ -26,18 +26,23 @@ enum Snapshot {
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         _ = AppModel()   // writes the settings, so later models are not on a first launch
         writeCards(into: url)
+        var report: [LayoutReport.Entry] = []
         for shot in shots() {
-            guard let png = render(shot) else { print("failed", shot.name); continue }
+            guard let (png, marks) = render(shot) else { print("failed", shot.name); continue }
             try? png.write(to: url.appendingPathComponent("\(shot.name).png"))
+            report.append(LayoutReport.entry(name: shot.name, size: shot.size, gridded: shot.view == nil, marks: marks))
             print("wrote", shot.name)
         }
+        let problems = LayoutReport.write(report, to: url.appendingPathComponent("layout-report.json"))
+        print("layout problems", problems)
         exit(0)
     }
 
     // MARK: Rendering
 
-    static func render(_ shot: Shot) -> Data? {
+    static func render(_ shot: Shot) -> (png: Data, marks: [Mark])? {
         let model = shot.model()
+        let marks = MarkBox()
         let theme = shot.dark ? Theme.dark : Theme.light
         let root: AnyView
         if let view = shot.view {
@@ -49,7 +54,8 @@ enum Snapshot {
                     .overlay(alignment: .top) { FakeTitleBar(title: title(model), theme: theme, width: shot.size.width) }
                     .frame(width: shot.size.width, height: shot.size.height))
         }
-        let host = NSHostingView(rootView: root)
+        let host = NSHostingView(
+            rootView: root.environment(\.measuring, true).onPreferenceChange(MarksKey.self) { marks.marks = $0 })
         let window = NSWindow(
             contentRect: CGRect(origin: .zero, size: shot.size), styleMask: [.borderless], backing: .buffered,
             defer: false)
@@ -71,8 +77,11 @@ enum Snapshot {
         else { return nil }
         rep.size = shot.size
         host.cacheDisplay(in: host.bounds, to: rep)
-        return rep.representation(using: .png, properties: [:])
+        guard let png = rep.representation(using: .png, properties: [:]) else { return nil }
+        return (png, marks.marks)
     }
+
+    private final class MarkBox: @unchecked Sendable { var marks: [Mark] = [] }
 
     private static func spin(_ seconds: TimeInterval) {
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))

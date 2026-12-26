@@ -51,7 +51,7 @@ final class LogTextTests: XCTestCase {
         XCTAssertEqual(
             row, LogText.Row(
                 date: "26 Dec 2026, 14:05", result: "You can tell.", specA: "ease-out 300ms", specB: "ease-out 350ms",
-                count: "11 of 12", luck: "0.3%"))
+                count: "11 of 12", chance: "0.3%"))
     }
 
     func testLimitRowsForMeasuredFloorAndCeiling() {
@@ -61,26 +61,27 @@ final class LogTextTests: XCTestCase {
         let measured = row(LimitResult(threshold: 0.089, dimension: .duration, trials: 20, reversals: 8, hitCeiling: false, hitFloor: false))
         XCTAssertEqual(measured.result, "8.9% duration")
         XCTAssertEqual(measured.specA, ".snappy")
-        XCTAssertEqual(measured.specB, "Duration")
+        XCTAssertEqual(measured.specB, "A, duration changed")
+        XCTAssertEqual(measured.chance, "\u{2013}")
         XCTAssertEqual(measured.count, "20 rounds")
         let floor = row(LimitResult(threshold: 0.005, dimension: .bounce, trials: 24, reversals: 3, hitCeiling: false, hitFloor: true))
         XCTAssertEqual(floor.result, "< 0.5% bounce")
-        XCTAssertEqual(floor.specB, "Bounce")
-        XCTAssertEqual(floor.luck, "")
+        XCTAssertEqual(floor.specB, "A, bounce changed")
+        XCTAssertEqual(floor.chance, "\u{2013}")
         let ceiling = row(LimitResult(threshold: 1, dimension: .duration, trials: 12, reversals: 0, hitCeiling: true, hitFloor: false))
-        XCTAssertEqual(ceiling.result, "Not felt, even at 100%")
+        XCTAssertEqual(ceiling.result, "Not felt at 100%")
     }
 
-    func testLuckIsAPercentageWithOnePrecisionAndAFloor() {
-        XCTAssertEqual(Stats.luckPercent(0.003), "0.3%")
-        XCTAssertEqual(Stats.luckPercent(0.39), "39%")
-        XCTAssertEqual(Stats.luckPercent(0.073), "7.3%")
-        XCTAssertEqual(Stats.luckPercent(0.0999), "10%")
-        XCTAssertEqual(Stats.luckPercent(0.0002441), "under 0.1%")
-        XCTAssertEqual(Stats.luckPercent(0.0009), "under 0.1%")
-        XCTAssertEqual(Stats.luckPercent(0.001), "0.1%")
-        XCTAssertEqual(Stats.luckPercent(1), "100%")
-        XCTAssertEqual(Stats.luckPercent(.nan), "100%")
+    func testChanceIsAPercentageWithOnePrecisionAndAFloor() {
+        XCTAssertEqual(Stats.chancePercent(0.003), "0.3%")
+        XCTAssertEqual(Stats.chancePercent(0.39), "39%")
+        XCTAssertEqual(Stats.chancePercent(0.073), "7.3%")
+        XCTAssertEqual(Stats.chancePercent(0.0999), "10%")
+        XCTAssertEqual(Stats.chancePercent(0.0002441), "under 0.1%")
+        XCTAssertEqual(Stats.chancePercent(0.0009), "under 0.1%")
+        XCTAssertEqual(Stats.chancePercent(0.001), "0.1%")
+        XCTAssertEqual(Stats.chancePercent(1), "100%")
+        XCTAssertEqual(Stats.chancePercent(.nan), "100%")
     }
 
     func testCardFileNameFollowsTheHeadlineAndTheDate() {

@@ -23,7 +23,7 @@ struct SettingsView: View {
             rect(margin, 24, Self.width - 2 * margin, 2, theme.ink)
             choiceRow(
                 0, theme: theme, title: "Rounds per test", options: [("12", 12), ("24", 24)], selected: model.settings.rounds,
-                hint: "How many rounds a Tell test has.") { value in model.updateSettings { $0.rounds = value } }
+                hint: "How many rounds a blind test has.") { value in model.updateSettings { $0.rounds = value } }
             choiceRow(
                 1, theme: theme, title: "Sounds", options: [("On", true), ("Off", false)], selected: model.settings.soundsOn,
                 hint: "Plays the small sounds of the test.") { value in model.updateSettings { $0.soundsOn = value } }

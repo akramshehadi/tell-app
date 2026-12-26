@@ -16,6 +16,13 @@ struct StaircasePlot: View {
     private var hasHistory: Bool { !result.deltas.isEmpty }
     /// Only a measured threshold has a line: at either bound there is nothing found to mark.
     private var showsThreshold: Bool { summary.outcome == .measured }
+    /// A turn is only drawn for a round that is on the plot, so the legend names turns only when there are some.
+    private var hasTurns: Bool { result.reversalRounds.contains { $0 < result.deltas.count } }
+
+    /// A gridline this close to the threshold line is left out, with its figure, so the two never read as one.
+    private func crowdsThreshold(_ y: CGFloat, _ thresholdY: CGFloat) -> Bool {
+        showsThreshold && abs(y - thresholdY) <= 11
+    }
 
     var body: some View {
         let grid = page.grid
@@ -31,11 +38,11 @@ struct StaircasePlot: View {
 
         Surface {
             label("Staircase", theme, x: grid.x(1), base: layout.labelBase, size: 9.5, color: theme.ink, bold: true)
-            label("Delta in %, log scale, by round", theme, x: grid.x(3), base: layout.labelBase, size: 9.5)
+            label("Size of the change each round, in %", theme, x: grid.x(3), base: layout.labelBase, size: 9.5)
             legend(right: px1)
 
             canvas { ctx, _ in
-                for value in scale.gridlines {
+                for value in scale.gridlines where !crowdsThreshold(y(value), thresholdY) {
                     ctx.stroke(seg(grid.margin + 60, y(value), px1, y(value)), with: .color(theme.hair), lineWidth: 1)
                 }
                 ctx.stroke(seg(px0, yB, px1, yB), with: .color(theme.ink), lineWidth: 1)
@@ -69,7 +76,7 @@ struct StaircasePlot: View {
             }
 
             ForEach(scale.gridlines, id: \.self) { value in
-                if !showsThreshold || abs(y(value) - thresholdY) > 11 {
+                if !crowdsThreshold(y(value), thresholdY) {
                     cap(
                         Self.percent(value), mono(9.5), size: 9.5, color: theme.mute, x: grid.x(1), base: y(value) + 3.4,
                         width: 48, trailing: true)
@@ -77,7 +84,7 @@ struct StaircasePlot: View {
             }
             if showsThreshold {
                 cap(
-                    Self.percent(result.threshold), mono(9.5, .bold), size: 9.5, color: theme.accent, x: grid.x(1),
+                    summary.thresholdValue, mono(9.5, .bold), size: 9.5, color: theme.accent, x: grid.x(1),
                     base: thresholdY + 3.4, width: 48, trailing: true
                 ).opacity(threshold >= 1 ? 1 : 0)
             }
@@ -110,13 +117,13 @@ struct StaircasePlot: View {
         let base = layout.labelBase
         let thresholdWidth: CGFloat = 80
         let thresholdX = right - thresholdWidth
-        let reversalX = thresholdX - 36 - 24 - 80
+        let turnX = showsThreshold ? thresholdX - 36 - 24 - 56 : right - 48
         return Surface {
-            if hasHistory {
+            if hasTurns {
                 canvas { ctx, _ in
-                    ctx.fill(Path(ellipseIn: CGRect(x: reversalX, y: base - 9, width: 9, height: 9)), with: .color(theme.ink))
+                    ctx.fill(Path(ellipseIn: CGRect(x: turnX, y: base - 9, width: 9, height: 9)), with: .color(theme.ink))
                 }
-                label("Reversal", theme, x: reversalX + 18, base: base, size: 9.5)
+                label("Turn", theme, x: turnX + 18, base: base, size: 9.5)
             }
             if showsThreshold {
                 canvas { ctx, _ in

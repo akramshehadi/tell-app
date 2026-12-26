@@ -83,6 +83,7 @@ struct SpecFieldView: View {
                 onFocusChange: onFocusChange, onReturn: onReturn, onPasteLines: onPasteLines
             )
             .frame(width: fieldW, height: twoLines ? 34 : 20)
+            .clipped()
             .offset(x: fieldX, y: 138 + up - (twoLines ? 28 : 15))
             rect(fieldX, 148 + up, fieldW, on ? 2 : 1, on ? theme.accent : theme.ink)
             if forced == "spec\(letter)" && !twoLines { rect(fieldX + textWidth(text, nsMono(14, .medium)) + 1, 124 + up, 2, 18, theme.accent) }

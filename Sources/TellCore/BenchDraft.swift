@@ -46,11 +46,11 @@ public struct BenchDraft: Equatable, Codable, Sendable {
 
     public var readiness: Readiness {
         if Self.isEmpty(aText) { return .blocked(reason: "Add an animation to A.") }
-        guard case let .success(parsedA) = a else { return .blocked(reason: "Spec A cannot be read.") }
+        guard case let .success(parsedA) = a else { return .blocked(reason: "Fix spec A to begin.") }
         switch mode {
         case .tell:
             if Self.isEmpty(bText) { return .blocked(reason: "Add an animation to B.") }
-            guard case let .success(parsedB) = b else { return .blocked(reason: "Spec B cannot be read.") }
+            guard case let .success(parsedB) = b else { return .blocked(reason: "Fix spec B to begin.") }
             if Self.sameMotion(parsedA.spec, parsedB.spec) {
                 return .blocked(reason: "A and B are the same motion. There is nothing to tell apart.")
             }

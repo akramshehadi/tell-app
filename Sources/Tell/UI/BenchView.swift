@@ -70,7 +70,7 @@ struct BenchView: View {
 
     private func hint(_ grid: Grid, _ layout: BenchLayout) -> some View {
         cap(
-            "Paste two animations from your code, or start with this pair.", mono(11), size: 11, color: theme.mute,
+            "Tell is a blind test for motion. Paste two animations and find out whether you can see the difference.", mono(11), size: 11, color: theme.mute,
             x: grid.x(1), base: 70 - layout.lift)
     }
 
@@ -78,6 +78,8 @@ struct BenchView: View {
     private func limitDimension(_ grid: Grid, _ layout: BenchLayout) -> some View {
         let x = grid.x(7) + grid.pitch
         let up = layout.lift
+        // Two tabs share the room to the right of the B, so "Duration" at 32 pt keeps a clear gap to "Bounce".
+        let tabW = (grid.right - x - Grid.gutter) / 2
         let size = min(120, (grid.pitch - 6) / 0.72)
         return Surface {
             cap(
@@ -87,7 +89,7 @@ struct BenchView: View {
             ForEach(Array([(LimitDimension.duration, "Duration", "how long"), (.bounce, "Bounce", "how springy")].enumerated()), id: \.offset) { index, item in
                 ChoiceTab(
                     id: "dimension-\(item.0.rawValue)", title: item.1, sub: item.2, selected: model.draft.limitDimension == item.0,
-                    x: x + CGFloat(index) * grid.pitch * 2, y: 118 - up, w: grid.w(2), focus: $focus,
+                    x: x + CGFloat(index) * (tabW + Grid.gutter), y: 118 - up, w: tabW, focus: $focus,
                     hint: "What the Limit test changes in A.",
                     choose: { model.draft.limitDimension = item.0 },
                     step: { delta in
@@ -97,9 +99,9 @@ struct BenchView: View {
                         return "dimension-\(next == 0 ? "duration" : "bounce")"
                     })
             }
-            cap(
-                "Tell will change A until you can no longer feel it.", mono(12), size: 12, color: theme.ink, x: x,
-                base: 205 - up)
+            let note = "Uses spec A only. B is A with the \(model.draft.limitDimension == .duration ? "duration" : "bounce") changed."
+            let noteSize = fitMono(note, size: 12, avail: grid.right - grid.x(7), floor: 10.5)
+            cap(note, mono(noteSize), size: noteSize, color: theme.ink, x: grid.x(7), base: 205 - up)
         }
     }
 
@@ -124,7 +126,7 @@ struct BenchView: View {
                     })
             }
             ChoiceTab(
-                id: "mode-tell", title: "Tell", sub: "\(model.draft.rounds) rounds, X drawn at random",
+                id: "mode-tell", title: "Blind test", sub: "\(model.draft.rounds) rounds, X drawn at random",
                 selected: model.draft.mode == .tell, x: grid.x(7), y: layout.tabsY, w: grid.w(3), focus: $focus,
                 hint: "Finds out whether you can tell the two apart.",
                 choose: { model.draft.mode = .tell },
@@ -170,14 +172,8 @@ struct BenchView: View {
         let x = grid.x(9), w = grid.w(4), h = layout.beginHeight
         let enabled = model.canBegin
         var reason: String?
-        // A spec that cannot be read already says so under its own field, so Begin does not say it twice.
-        let failed: (Result<ParsedSpec, SpecParseError>, String) -> Bool = { result, text in
-            if case .failure = result { return !BenchDraft.isEmpty(text) }
-            return false
-        }
-        let saidInline = failed(analysis.a, model.draft.aText) || (model.draft.mode == .tell && failed(analysis.b, model.draft.bText))
         if case let .blocked(text) = analysis.readiness {
-            if !saidInline { reason = text }
+            reason = text
         } else if belowPixel(analysis) {
             reason = Self.belowPixelNote
         }
@@ -225,6 +221,8 @@ struct BenchView: View {
                 cap(
                     reduceMotion
                         ? "Reduce Motion is on in System Settings. Tell still plays both motions, because motion is the thing it compares."
+                        : model.draft.mode == .limit
+                        ? "A turn is where your answers switch between right and wrong. The test ends after \(LimitSession.maxReversals) turns."
                         : "Springs and curves are evaluated with Apple\u{2019}s own Spring and UnitCurve types.",
                     mono(10.5), size: 10.5, color: theme.mute, x: grid.x(1), base: base)
             }

@@ -7,3 +7,4 @@ Things that could not be checked on an unattended run. Nothing here blocks using
 3. **Sound.** The tick and the verdict tone are generated in code and the audio engine reported running, but nobody heard them. Check level and character.
 4. **VoiceOver by ear.** Labels, values and order were checked through the accessibility tree, not by listening.
 5. **Pressing Save in the Save Card panel.** The panel was seen in the running app with the right file name and folder, and the PNG writer is exercised by the self-test. The automation tool would not press Save in that panel. Save one card and open it.
+6. **The full screen key.** View > Enter Full Screen works and was seen. Its shortcut is the system one, Globe-F on this macOS, and my tools cannot press the Globe key. ⌃⌘F sent as a synthetic chord did nothing in three tries. Press Globe-F once and once more to leave.
