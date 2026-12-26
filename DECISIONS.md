@@ -158,3 +158,12 @@ Chosen: `stop-run-2`. The staged icon set is in `design/icon/appiconset/`. It st
 - The line that says what Tell is shows on a first launch only, until the specs are edited. A returning user does not need it and the Bench is tight at 860x580.
 - Snapshot mode writes `layout-report.json` and fails loudly when a view leaves the window. Clipped bars were found by eye twice, so the check is now structural.
 - Each round's X is an independent coin flip, not a balanced shuffle. Balancing would let a person count answers and guess the last rounds, which would break the binomial verdict.
+
+## D18. The Bench never opens blank (2026-12-26)
+
+- This replaces the second point of D14. The user opened the app, found a grey Begin and could not start. A blank Bench at launch is a dead end, however calm the prompt is.
+- A launch with nothing saved, or with both fields saved empty, opens on the first example pair. A Bench with text in either field is restored as it was.
+- The line that says what Tell is now shows whenever the Bench opened on the example, not only on a first launch. This replaces the matching point of D17. The reason is the same one: that person has nothing of their own on the Bench yet.
+- Clearing both fields during a session still leaves a blank Bench with a grey Begin. That state is the user's own edit, and Examples is one click away.
+- Every launch of the app by a test run passes `-TellDataDirectory` with a path inside the project. One Phase 3 hand test did not, and it wrote to the user's own data folder.
+

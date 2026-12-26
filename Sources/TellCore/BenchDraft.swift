@@ -44,6 +44,20 @@ public struct BenchDraft: Equatable, Codable, Sendable {
     /// An empty field is not a mistake: the Bench asks for it calmly instead of showing a parse error.
     public static func isEmpty(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    public var isBlank: Bool { Self.isEmpty(aText) && Self.isEmpty(bText) }
+
+    /// What the Bench shows at launch. A blank Bench cannot begin and says little about why,
+    /// so a launch with nothing saved, or with both fields saved empty, opens on the first example.
+    public static func opening(saved: BenchDraft?, rounds: Int) -> BenchDraft {
+        var draft = saved ?? BenchDraft()
+        draft.rounds = rounds
+        if draft.isBlank, let first = Examples.all.first {
+            draft.aText = first.aText
+            draft.bText = first.bText
+        }
+        return draft
+    }
+
     public var readiness: Readiness {
         if Self.isEmpty(aText) { return .blocked(reason: "Add an animation to A.") }
         guard case let .success(parsedA) = a else { return .blocked(reason: "Fix spec A to begin.") }

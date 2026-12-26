@@ -62,8 +62,8 @@ final class AppModel {
     var undoRevision = 0
     /// The window the model's keys and sheets belong to.
     @ObservationIgnored weak var mainWindow: NSWindow?
-    /// True when settings did not exist yet, so the Bench shows its one-sentence explanation.
-    let isFirstLaunch: Bool
+    /// True when nothing of the user's was saved, so the Bench shows its one-sentence explanation above the example.
+    let openedOnExample: Bool
 
     @ObservationIgnored let sound = SoundPlayer()
     @ObservationIgnored private let settingsStore: SettingsStore
@@ -91,16 +91,11 @@ final class AppModel {
         settingsStore = store
         var settings = store.load()
         let firstLaunch = !settings.hasLaunchedBefore
-        isFirstLaunch = firstLaunch
+        openedOnExample = settings.draft?.isBlank ?? true
         settings.hasLaunchedBefore = true
         self.settings = settings
         logbook = Logbook.load(from: AppPaths.logbookURL)
-        var restored = settings.draft ?? BenchDraft()
-        restored.rounds = settings.rounds
-        if firstLaunch, let first = Examples.all.first {
-            restored.aText = first.aText
-            restored.bText = first.bText
-        }
+        let restored = BenchDraft.opening(saved: settings.draft, rounds: settings.rounds)
         draft = restored
         self.settings.draft = restored
         if firstLaunch { try? store.save(self.settings) }

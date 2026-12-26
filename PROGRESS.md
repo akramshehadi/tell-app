@@ -41,7 +41,9 @@ Read this first after any restart. Continue from "Next", do not start over.
 
 ## Next
 
-STOPPED HERE on 2026-12-26 because the usage limit was reached. Round 2 is committed (27dfa20). Round 3 was started and is not finished.
+Resumed on 2026-12-26. The user came back, opened the app and found Begin grey (row 68). Fixed and committed: the Bench opens on the first example whenever nothing is saved (D18). 186 tests pass. Round 3 is still not finished.
+
+Rule for every test launch: pass `-TellDataDirectory` with a path inside the project. A plain launch writes to the user's `~/Library/Application Support/Tell/`. That folder holds one Logbook entry from a Phase 3 hand test. It is not the user's and was left in place because deleting it needs their consent.
 
 Round 3 so far: break tests in the real app found rows 65 to 67. Bad specs, a zero and a huge duration, key mashing in a test and Esc during a 27 s play all behaved without a crash or stuck state. Two reviewers (designer, first-time user) were started on `scratch/snap9` and stopped before reporting, so their reviews must be run again.
 

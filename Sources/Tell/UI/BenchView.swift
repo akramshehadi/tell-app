@@ -21,7 +21,7 @@ struct BenchView: View {
         let layout = BenchLayout(height: page.height)
         let analysis = cache.analysis(for: model.draft)
         Surface {
-            if model.isFirstLaunch && !edited { hint(grid, layout) }
+            if model.openedOnExample && !edited { hint(grid, layout) }
             SpecFieldView(
                 letter: "A", letterX: grid.x(1), fieldW: grid.w(5), lift: layout.lift, text: aBinding,
                 status: SpecStatus(analysis.a, text: model.draft.aText, prompt: prompt(for: "A")), focused: field == "A", focus: $focus, onFocusChange: { field = $0 ? "A" : (field == "A" ? nil : field) },
