@@ -1,71 +1,5 @@
 import SwiftUI
 import AppKit
-import CoreText
-
-// MARK: Colour and theme
-
-extension Color {
-    init(hex: UInt32, opacity: Double = 1) {
-        self.init(.sRGB,
-                  red: Double((hex >> 16) & 255) / 255,
-                  green: Double((hex >> 8) & 255) / 255,
-                  blue: Double(hex & 255) / 255,
-                  opacity: opacity)
-    }
-}
-
-struct Theme {
-    let bg: Color, ink: Color, band: Color
-    let accent: Color, onAccent: Color
-    let amber: Color, blue: Color
-    var mute: Color { ink.opacity(0.62) }
-    var faint: Color { ink.opacity(0.30) }
-    var hair: Color { ink.opacity(0.26) }
-
-    static let dark = Theme(
-        bg: Color(hex: 0x111111), ink: Color(hex: 0xF2F0EA), band: Color(hex: 0x1B1B1A),
-        accent: Color(hex: 0xE03A1E), onAccent: Color(hex: 0xFBFAF7),
-        amber: Color(hex: 0xF5A31A), blue: Color(hex: 0x5A97FF))
-    static let light = Theme(
-        bg: Color(hex: 0xFBFAF7), ink: Color(hex: 0x111111), band: Color(hex: 0xFFFFFF),
-        accent: Color(hex: 0xE03A1E), onAccent: Color(hex: 0xFBFAF7),
-        amber: Color(hex: 0xD98200), blue: Color(hex: 0x1D5FD1))
-}
-
-// MARK: 12-column grid (1200 pt wide, 48 margin, 70 column, 24 gutter)
-
-enum G {
-    static let margin: CGFloat = 48
-    static let col: CGFloat = 70
-    static let gut: CGFloat = 24
-    static let pitch: CGFloat = 94
-    static func x(_ c: Int) -> CGFloat { margin + CGFloat(c - 1) * pitch }
-    static func w(_ n: Int) -> CGFloat { CGFloat(n) * pitch - gut }
-    static let right: CGFloat = 1152
-    static let width: CGFloat = 1104
-}
-
-// MARK: Fonts
-
-enum HN {
-    static func f(_ w: String, _ size: CGFloat) -> Font {
-        .custom(w.isEmpty ? "HelveticaNeue" : "HelveticaNeue-\(w)", fixedSize: size)
-    }
-}
-func mono(_ size: CGFloat, _ w: Font.Weight = .regular) -> Font {
-    .system(size: size, weight: w, design: .monospaced)
-}
-
-/// Left side bearing of the first glyph, so big letters sit flush on the grid line.
-func bearing(_ s: String, _ psName: String, _ size: CGFloat) -> CGFloat {
-    let f = CTFontCreateWithName(psName as CFString, size, nil)
-    var ch = Array(s.utf16)[0]
-    var g = CGGlyph(0)
-    CTFontGetGlyphsForCharacters(f, &ch, &g, 1)
-    var r = CGRect.zero
-    CTFontGetBoundingRectsForGlyphs(f, .horizontal, &g, &r, 1)
-    return r.minX
-}
 
 // MARK: Absolute-position primitives (coordinates are content space, 1200 x 740)
 
@@ -83,6 +17,13 @@ func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: Color) ->
 }
 func frameRect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: Color, _ lw: CGFloat = 1) -> some View {
     Rectangle().strokeBorder(c, lineWidth: lw).frame(width: w, height: h).offset(x: x, y: y)
+}
+/// A Canvas that covers the whole content area, for geometry.
+func canvas(_ draw: @escaping (GraphicsContext) -> Void) -> some View {
+    Canvas { ctx, _ in draw(ctx) }.frame(width: 1200, height: 740)
+}
+func seg(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) -> Path {
+    var p = Path(); p.move(to: CGPoint(x: x1, y: y1)); p.addLine(to: CGPoint(x: x2, y: y2)); return p
 }
 
 /// Text placed by baseline. `base` is the y of the baseline; the view is exactly cap-height tall.
@@ -102,9 +43,31 @@ func cap(_ s: String, _ font: Font, size: CGFloat, color: Color, x: CGFloat, bas
 }
 /// Small caps label, the engraving on the instrument.
 func label(_ s: String, _ th: Theme, x: CGFloat, base: CGFloat, size: CGFloat = 10,
-           color: Color? = nil, width: CGFloat? = nil, trailing: Bool = false, bold: Bool = false) -> some View {
+           color: Color? = nil, width: CGFloat? = nil, trailing: Bool = false, bold: Bool = false,
+           centered: Bool = false) -> some View {
     cap(s.uppercased(), HN.f(bold ? "Bold" : "Medium", size), size: size, color: color ?? th.mute,
-        x: x, base: base, tracking: 1.8, width: width, trailing: trailing)
+        x: x, base: base, tracking: 1.6, width: width, trailing: trailing, centered: centered)
+}
+/// Text with the letter X in vermilion, everywhere X is the unknown.
+func withX(_ s: String, _ th: Theme, _ color: Color? = nil) -> Text {
+    var out = Text("")
+    for ch in s {
+        let c = ch == "X" ? th.accent : (color ?? th.ink)
+        out = Text("\(out)\(Text(String(ch)).foregroundColor(c))")
+    }
+    return out
+}
+
+/// Keycap hint: 1 pt outline at 3 pt radius, mono label.
+func keycap(_ s: String, _ th: Theme, x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat = 24,
+            color: Color? = nil, size: CGFloat = 11) -> some View {
+    Layer {
+        RoundedRectangle(cornerRadius: Theme.keycapRadius, style: .continuous)
+            .strokeBorder(color ?? th.mute, lineWidth: 1)
+            .frame(width: w, height: h).offset(x: x, y: y)
+        cap(s, mono(size, .medium), size: size, color: color ?? th.ink,
+            x: x, base: y + h / 2 + size * 0.357, width: w, centered: true)
+    }
 }
 
 // MARK: Window chrome
@@ -146,13 +109,36 @@ struct WindowFrame<Content: View>: View {
 struct Header: View {
     let th: Theme
     let section: String
+    var echo: String = "Slide  \u{00B7}  Tell  \u{00B7}  12 rounds"
     var body: some View {
         Layer {
             rect(G.margin, 26, G.width, 2, th.ink)
             label("Tell", th, x: G.x(1), base: 49, size: 11, color: th.ink, bold: true)
             label(section, th, x: G.x(5), base: 49, size: 11, color: th.ink)
-            label("Slide  \u{00B7}  Tell  \u{00B7}  12 rounds", th, x: G.x(8), base: 49, size: 11,
-                  width: G.w(5), trailing: true)
+            if !echo.isEmpty {
+                label(echo, th, x: G.x(8), base: 49, size: 11, width: G.w(5), trailing: true)
+            }
+        }
+    }
+}
+
+/// Ruled row of actions, each with its shortcut. `items` are (name, shortcut).
+struct ActionRow: View {
+    let th: Theme
+    let items: [(String, String)]
+    let y: CGFloat          // top rule
+    var body: some View {
+        let span = 12 / items.count
+        Layer {
+            rect(G.margin, y, G.width, 1, th.ink)
+            rect(G.margin, y + 48, G.width, 1, th.ink)
+            ForEach(0..<items.count, id: \.self) { i in
+                let cx = G.x(1 + i * span)
+                if i > 0 { rect(cx - 12, y + 1, 1, 47, th.hair) }
+                cap(items[i].0, HN.f("Medium", 15), size: 15, color: th.ink, x: cx, base: y + 30)
+                cap(items[i].1, mono(14), size: 14, color: th.mute, x: cx, base: y + 30,
+                    width: G.w(span) - 0, trailing: true)
+            }
         }
     }
 }
@@ -168,24 +154,37 @@ struct Spring {
     }
     /// Time at which the envelope falls below the settling tolerance.
     var settle: Double { log(1 / (2.6e-4 * (1 - z * z).squareRoot())) / (z * w) }
+    var overshoot: Double { exp(-Double.pi * z / (1 - z * z).squareRoot()) }
 }
-let springA = Spring(response: 0.35, z: 0.8)
-let springB = Spring(response: 0.30, z: 0.8)
-let sampleTimes: [Double] = (0..<14).map { 0.52 * Double($0) / 13 }
 
-/// Largest gap between the two motions, found on a fine grid.
-let gapPeak: (t: Double, diff: Double) = {
-    var best = (t: 0.0, diff: 0.0)
-    var t = 0.0
-    while t <= 0.52 {
-        let d = abs(springB.p(t) - springA.p(t))
-        if d > best.diff { best = (t, d) }
-        t += 0.001
+/// Two motions, the window they are sampled over and the instant they are furthest apart.
+struct Motion {
+    static let window = 0.52
+    static let travel = 800.0          // pt, the Slide stimulus
+    let a: Spring, b: Spring
+    var sampleTimes: [Double] { (0..<14).map { Motion.window * Double($0) / 13 } }
+    /// Largest gap in progress, on a 1 ms grid.
+    var peak: (t: Double, diff: Double) {
+        var best = (t: 0.0, diff: 0.0)
+        var ms = 0
+        while ms <= 520 {
+            let t = Double(ms) / 1000
+            let d = abs(b.p(t) - a.p(t))
+            if d > best.diff { best = (t, d) }
+            ms += 1
+        }
+        return best
     }
-    return best
-}()
-/// Travel in points chosen so the largest gap measures exactly 75 pt.
-let travelPt: Double = 75 / gapPeak.diff
+    var gapPt: Double { peak.diff * Motion.travel }
+    var atMs: Int { Int((peak.t * 1000).rounded()) }
+    var gapPct: Double { peak.diff * 100 }
+}
+let motionTell = Motion(a: Spring(response: 0.35, z: 0.8), b: Spring(response: 0.30, z: 0.8))
+let motionGuess = Motion(a: Spring(response: 0.30, z: 0.8), b: Spring(response: 0.31, z: 0.8))
+
+func specText(_ s: Spring) -> String {
+    String(format: ".spring(response: %.2f, dampingFraction: %.1f)", s.response, s.z)
+}
 
 // MARK: Output
 

@@ -1,129 +1,167 @@
 import SwiftUI
 
-enum Plate {
-    static let x0: CGFloat = G.x(2) + 14       // start registration
-    static let x1: CGFloat = G.x(12) + G.col - 44  // end registration
-    static let aY: CGFloat = 418               // centre line of row A
-    static let bY: CGFloat = 520               // centre line of row B
-    static let barH: CGFloat = 46
-    static func px(_ p: Double) -> CGFloat { x0 + CGFloat(p) * (x1 - x0) }
+struct TellResultData {
+    let headline: String
+    let motion: Motion
+    let correct: Int
+    let pText: String
+    let outcomes: [Bool]
 }
 
-/// Two rows of multiple exposures, the bracket at the largest gap, and registration marks.
+let dataCan = TellResultData(
+    headline: "You can tell", motion: motionTell, correct: 11, pText: "0.003",
+    outcomes: [true, true, true, true, true, true, false, true, true, true, true, true])
+let dataGuess = TellResultData(
+    headline: "You were guessing", motion: motionGuess, correct: 6, pText: "0.613",
+    outcomes: [true, false, true, false, false, true, false, true, true, false, false, true])
+
+enum Plate {
+    static let x0 = Stage.x0                 // START, 0 ms
+    static let x1 = Stage.x1                 // END, 520 ms
+    static let aY: CGFloat = 334
+    static let bY: CGFloat = 438
+    static let mid: CGFloat = (aY + bY) / 2
+    static func px(_ p: Double) -> CGFloat { x0 + CGFloat(p) * CGFloat(Motion.travel) }
+}
+
+/// Two rows of exposures. Each exposure is the stimulus object itself (40 pt, 4 pt radius),
+/// outline only, opacity rising 25% to 100%, the last one solid.
 struct PlateCanvas: View {
     let th: Theme
+    let motion: Motion
     var body: some View {
-        Canvas { ctx, _ in
-            let mid = (Plate.aY + Plate.bY) / 2
-            // registration marks
+        let s = Theme.objectSize
+        canvas { ctx in
+            let times = motion.sampleTimes
+            // registration lines and tracks
             for mx in [Plate.x0, Plate.x1] {
-                var r = Path()
-                r.move(to: CGPoint(x: mx, y: Plate.aY - 36)); r.addLine(to: CGPoint(x: mx, y: Plate.bY + 36))
-                ctx.stroke(r, with: .color(th.hair), lineWidth: 1)
+                ctx.stroke(seg(mx, Plate.aY - 38, mx, Plate.bY + 38), with: .color(th.faint), lineWidth: 1)
             }
-            // track lines
-            for (cy, _) in [(Plate.aY, 0), (Plate.bY, 1)] {
-                var t = Path()
-                t.move(to: CGPoint(x: Plate.x0, y: cy)); t.addLine(to: CGPoint(x: Plate.x1, y: cy))
-                ctx.stroke(t, with: .color(th.hair), lineWidth: 0.5)
+            for cy in [Plate.aY, Plate.bY] {
+                ctx.stroke(seg(Plate.x0, cy, Plate.x1, cy), with: .color(th.hair), lineWidth: 1)
             }
-            // exposures, 14 each at equal time steps
-            for (sp, cy, col) in [(springA, Plate.aY, th.amber), (springB, Plate.bY, th.blue)] {
-                for t in sampleTimes {
+            func box(_ x: CGFloat, _ cy: CGFloat) -> Path {
+                Path(roundedRect: CGRect(x: x - s / 2, y: cy - s / 2, width: s, height: s), cornerRadius: Theme.objectRadius)
+            }
+            for (sp, cy, col) in [(motion.a, Plate.aY, th.amber), (motion.b, Plate.bY, th.blue)] {
+                for (i, t) in times.enumerated() {
                     let x = Plate.px(sp.p(t))
-                    ctx.fill(Path(CGRect(x: x - 2.5, y: cy - Plate.barH / 2, width: 5, height: Plate.barH)), with: .color(col))
+                    if i == times.count - 1 {
+                        ctx.fill(box(x, cy), with: .color(col))
+                    } else {
+                        let o = 0.25 + 0.75 * Double(i) / 13
+                        // paper under each outline so earlier exposures stay legible where they overlap
+                        ctx.stroke(box(x, cy), with: .color(col.opacity(o)), lineWidth: 1.5)
+                    }
                 }
             }
-            // the instant of largest gap: ghost outline in each row, bracket between the rows
-            let ta = gapPeak.t
-            let xa = Plate.px(springA.p(ta)), xb = Plate.px(springB.p(ta))
-            for (x, cy, col) in [(xa, Plate.aY, th.amber), (xb, Plate.bY, th.blue)] {
-                ctx.stroke(Path(CGRect(x: x - 2.5, y: cy - Plate.barH / 2, width: 5, height: Plate.barH)),
-                           with: .color(col), lineWidth: 1)
-            }
-            var guide = Path()
-            guide.move(to: CGPoint(x: xa, y: Plate.aY + Plate.barH / 2 + 3)); guide.addLine(to: CGPoint(x: xa, y: mid))
-            guide.move(to: CGPoint(x: xb, y: Plate.bY - Plate.barH / 2 - 3)); guide.addLine(to: CGPoint(x: xb, y: mid))
-            ctx.stroke(guide, with: .color(th.accent), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
-            var br = Path()
-            br.move(to: CGPoint(x: xa, y: mid)); br.addLine(to: CGPoint(x: xb, y: mid))
-            br.move(to: CGPoint(x: xa, y: mid - 7)); br.addLine(to: CGPoint(x: xa, y: mid + 7))
-            br.move(to: CGPoint(x: xb, y: mid - 7)); br.addLine(to: CGPoint(x: xb, y: mid + 7))
+            // the two exposures at the largest gap, dashed, joined by the bracket
+            let tp = motion.peak.t
+            let xa = Plate.px(motion.a.p(tp)), xb = Plate.px(motion.b.p(tp))
+            let dash = StrokeStyle(lineWidth: 1.5, dash: [4, 3])
+            ctx.stroke(box(xa, Plate.aY), with: .color(th.amber), style: dash)
+            ctx.stroke(box(xb, Plate.bY), with: .color(th.blue), style: dash)
+            let top = Plate.aY + s / 2 + 3, bot = Plate.bY - s / 2 - 3
+            let drop = StrokeStyle(lineWidth: 1, dash: [2, 2])
+            ctx.stroke(seg(xa, top, xa, Plate.mid), with: .color(th.accent), style: drop)
+            ctx.stroke(seg(xb, bot, xb, Plate.mid), with: .color(th.accent), style: drop)
+            var br = seg(xa, Plate.mid, xb, Plate.mid)
+            br.addPath(seg(xa, Plate.mid - 7, xa, Plate.mid + 7))
+            br.addPath(seg(xb, Plate.mid - 7, xb, Plate.mid + 7))
             ctx.stroke(br, with: .color(th.accent), lineWidth: 2)
         }
-        .frame(width: 1200, height: 740)
+    }
+}
+
+/// The ruled table of figures. `cells` are (label, value, unit, column, span).
+struct FigureTable: View {
+    let th: Theme
+    let cells: [(String, String, String, Int, Int)]
+    let y: CGFloat
+    var body: some View {
+        Layer {
+            rect(G.margin, y, G.width, 2, th.ink)
+            rect(G.margin, y + 82, G.width, 1, th.ink)
+            ForEach(0..<cells.count, id: \.self) { i in
+                let c = cells[i]
+                let cx = G.x(c.3)
+                if i > 0 { rect(cx - 12, y + 2, 1, 80, th.hair) }
+                label(c.0, th, x: cx, base: y + 24, size: 9.5)
+                cap(Text("\(Text(c.1).font(HN.n("Bold", 42)).foregroundColor(th.ink))\(Text(c.2).font(HN.n("Medium", 18)).foregroundColor(th.mute))").tracking(-1.2),
+                    size: 42, x: cx, base: y + 66, lsb: bearing(String(c.1.prefix(1)), "HelveticaNeue-Bold", 42))
+            }
+        }
     }
 }
 
 struct RevealScreen: View {
     let th: Theme
-    let title: String
+    let data: TellResultData
+    var title = "Tell \u{2014} Result"
+
     var body: some View {
-        let hs: CGFloat = 128
-        let xa = Plate.px(springA.p(gapPeak.t)), xb = Plate.px(springB.p(gapPeak.t))
-        let mid = (Plate.aY + Plate.bY) / 2
-        let headline: Text = Text("\(Text("You can tell").foregroundColor(th.ink))\(Text(".").foregroundColor(th.accent))")
+        let m = data.motion
+        let hs: CGFloat = 112
+        let xa = Plate.px(m.a.p(m.peak.t)), xb = Plate.px(m.b.p(m.peak.t))
+        let headline: Text = Text("\(Text(data.headline).foregroundColor(th.ink))\(Text(".").foregroundColor(th.accent))")
+        let gapNote = "\(Int(m.gapPt.rounded())) pt apart at \(m.atMs) ms"
         WindowFrame(th, title: title) {
             ZStack(alignment: .topLeading) {
                 th.bg
                 Header(th: th, section: "Result")
                 Layer {
-                    // verdict
-                    cap(headline.font(HN.f("Bold", hs)).tracking(-5), size: hs, x: G.x(1), base: 176,
+                    cap(headline.font(HN.f("Bold", hs)).tracking(-4.5), size: hs, x: G.x(1), base: 152,
                         lsb: bearing("Y", "HelveticaNeue-Bold", hs))
-                    cap("11 of 12  \u{00B7}  p = 0.003", HN.f("Medium", 24), size: 24, color: th.ink,
-                        x: G.x(1), base: 218, tracking: -0.2)
-                    // ruled table
-                    rect(G.margin, 244, G.width, 2, th.ink)
-                    rect(G.margin, 344, G.width, 0.5, th.mute)
-                    let cells: [(String, String, String, Int, Int)] = [
-                        ("Rounds", "12", "", 1, 2), ("Correct", "11", "", 3, 2), ("P-value", "0.003", "", 5, 2),
-                        ("Largest gap", "75", " pt", 7, 3), ("At", "100", " ms", 10, 3)]
-                    ForEach(0..<cells.count, id: \.self) { i in
-                        let c = cells[i]
-                        let cx = G.x(c.3)
-                        if i > 0 { rect(cx - 12, 246, 0.5, 98, th.hair) }
-                        label(c.0, th, x: cx, base: 268, size: 9.5)
-                        cap(Text("\(Text(c.1).font(HN.f("Bold", 58)).foregroundColor(th.ink))\(Text(c.2).font(HN.f("Medium", 20)).foregroundColor(th.mute))").tracking(-1.5),
-                            size: 58, x: cx, base: 326, lsb: bearing(c.1, "HelveticaNeue-Bold", 58))
-                    }
-                    // plate heading
-                    label("Exposures", th, x: G.x(1), base: 380, size: 9.5, color: th.ink, bold: true)
-                    label("14 steps  \u{00B7}  40 ms apart  \u{00B7}  0 to 520 ms", th, x: G.x(7), base: 380, size: 9.5,
-                          width: G.w(6), trailing: true)
                 }
-                PlateCanvas(th: th)
+                FigureTable(th: th, cells: [
+                    ("Rounds", "12", "", 1, 2), ("Correct", "\(data.correct)", "", 3, 2), ("P-value", data.pText, "", 5, 2),
+                    ("Largest gap", "\(Int(m.gapPt.rounded()))", " pt", 7, 3), ("At", "\(m.atMs)", " ms", 10, 3)], y: 180)
+
+                // the plate
                 Layer {
-                    cap("A", HN.f("Bold", 60), size: 60, color: th.amber, x: G.x(1), base: Plate.aY + 21,
-                        lsb: bearing("A", "HelveticaNeue-Bold", 60))
-                    cap("B", HN.f("Bold", 60), size: 60, color: th.blue, x: G.x(1), base: Plate.bY + 21,
-                        lsb: bearing("B", "HelveticaNeue-Bold", 60))
-                    cap("75 pt apart at 100 ms", HN.f("Bold", 14), size: 14, color: th.accent,
-                        x: max(xa, xb) + 16, base: mid + 5, tracking: 0.1)
-                    label("Start", th, x: Plate.x0 + 8, base: Plate.bY + 52, size: 9)
-                    label("End", th, x: Plate.x1 - 88, base: Plate.bY + 52, size: 9, width: 80, trailing: true)
-                    // specs in mono
-                    rect(G.margin, 594, G.width, 0.5, th.mute)
+                    label("Exposures", th, x: G.x(1), base: 292, size: 9.5, color: th.ink, bold: true)
+                    label("Start", th, x: Plate.x0 - 40, base: 292, size: 9, width: 80, centered: true)
+                    label("End", th, x: Plate.x1 - 40, base: 292, size: 9, width: 80, centered: true)
+                }
+                PlateCanvas(th: th, motion: m)
+                Layer {
+                    cap("A", HN.f("Bold", 56), size: 56, color: th.amber, x: G.x(1), base: Plate.aY + 20,
+                        lsb: bearing("A", "HelveticaNeue-Bold", 56))
+                    cap("B", HN.f("Bold", 56), size: 56, color: th.blue, x: G.x(1), base: Plate.bY + 20,
+                        lsb: bearing("B", "HelveticaNeue-Bold", 56))
+                    cap(gapNote, HN.n("Bold", 14), size: 14, color: th.accent,
+                        x: max(xa, xb) + 16, base: Plate.mid + 5, tracking: 0.1)
+                    // time scale: 14 equal steps of 40 ms across the same width
+                    canvas { ctx in
+                        ctx.stroke(seg(Plate.x0, 480, Plate.x1, 480), with: .color(th.ink), lineWidth: 1)
+                        for i in 0..<14 {
+                            let x = Plate.x0 + CGFloat(i) / 13 * (Plate.x1 - Plate.x0)
+                            ctx.stroke(seg(x, 480, x, 485), with: .color(th.ink), lineWidth: 1)
+                        }
+                    }
+                    label("Time, ms", th, x: G.x(1), base: 502, size: 9)
+                    ForEach(0..<14, id: \.self) { i in
+                        let x = Plate.x0 + CGFloat(i) / 13 * (Plate.x1 - Plate.x0)
+                        cap("\(i * 40)", mono(9), size: 9, color: th.mute, x: x - 20, base: 502, width: 40, centered: true)
+                    }
+                    // specs
                     ForEach(0..<2, id: \.self) { i in
                         let sx = i == 0 ? G.x(1) : G.x(7)
-                        let c = i == 0 ? th.amber : th.blue
-                        rect(sx, 611, 8, 8, c)
-                        label(i == 0 ? "Spec A" : "Spec B", th, x: sx + 18, base: 619, size: 9.5)
-                        cap(i == 0 ? ".spring(response: 0.35, dampingFraction: 0.8)" : ".spring(response: 0.30, dampingFraction: 0.8)",
-                            mono(13, .medium), size: 13, color: th.ink, x: sx, base: 645)
-                        cap(i == 0 ? "spring, settles in 0.61 s" : "spring, settles in 0.52 s",
-                            mono(11), size: 11, color: th.mute, x: sx, base: 664)
+                        let sp = i == 0 ? m.a : m.b
+                        rect(sx, 530, 8, 8, i == 0 ? th.amber : th.blue)
+                        cap(specText(sp), mono(12, .medium), size: 12, color: th.ink, x: sx + 20, base: 538)
                     }
-                    // quiet actions
-                    rect(G.margin, 682, G.width, 0.5, th.mute)
-                    ForEach(0..<3, id: \.self) { i in
-                        let names = ["Copy result", "Save card", "Run again"]
-                        let keys = ["\u{2318}C", "\u{2318}S", "\u{2318}R"]
-                        let ax = G.x(1 + i * 4)
-                        cap(names[i], HN.f("Medium", 14), size: 14, color: th.ink, x: ax, base: 709)
-                        cap(keys[i], mono(11), size: 11, color: th.mute, x: ax, base: 708, width: G.w(4), trailing: true)
+                    // rounds
+                    label("Rounds", th, x: G.x(1), base: 574, size: 9.5, color: th.ink, bold: true)
+                    label("Heavy, X identified  \u{00B7}  short, missed", th, x: G.x(7), base: 574, size: 9,
+                          width: G.w(6), trailing: true)
+                    ForEach(0..<12, id: \.self) { i in
+                        let right = data.outcomes[i]
+                        rect(G.x(i + 1), right ? 584 : 602, 4, right ? 32 : 14, right ? th.ink : th.accent)
                     }
                 }
+                ActionRow(th: th, items: [("Copy result", "\u{21E7}\u{2318}C"), ("Save card", "\u{2318}S"),
+                                          ("Run again", "\u{21E7}\u{2318}R"), ("Make it harder", "\u{2318}D")], y: 646)
             }
         }
     }
