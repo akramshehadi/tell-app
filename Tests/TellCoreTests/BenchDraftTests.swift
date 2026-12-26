@@ -102,6 +102,33 @@ final class BenchDraftTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(BenchDraft.self, from: data).stimulus, .sheet)
         XCTAssertEqual(StimulusKind.allCases.map(\.rawValue), ["slide", "sheet", "scale"])
     }
+
+    func testBenchOpensOnTheFirstExampleWhenNothingWasSaved() {
+        let first = Examples.all[0]
+        let opened = BenchDraft.opening(saved: nil, rounds: 24)
+        XCTAssertEqual(opened.aText, first.aText)
+        XCTAssertEqual(opened.bText, first.bText)
+        XCTAssertEqual(opened.rounds, 24)
+        XCTAssertEqual(opened.readiness, .ready)
+    }
+
+    func testBenchNeverOpensBlankFromASavedBlankDraft() {
+        let saved = BenchDraft(mode: .tell, aText: "", bText: " \n", stimulus: .sheet)
+        XCTAssertTrue(saved.isBlank)
+        let opened = BenchDraft.opening(saved: saved, rounds: 12)
+        XCTAssertEqual(opened.readiness, .ready, "a returning user must be able to begin")
+        XCTAssertEqual(opened.aText, Examples.all[0].aText)
+        XCTAssertEqual(opened.stimulus, .sheet, "the rest of what was saved is kept")
+    }
+
+    func testBenchKeepsWhatWasSavedWhenThereIsAnyText() {
+        let half = BenchDraft(aText: "", bText: other)
+        XCTAssertFalse(half.isBlank)
+        XCTAssertEqual(BenchDraft.opening(saved: half, rounds: 12), half)
+        let full = BenchDraft(aText: spring, bText: other, rounds: 12)
+        XCTAssertEqual(BenchDraft.opening(saved: full, rounds: 24).rounds, 24)
+        XCTAssertEqual(BenchDraft.opening(saved: full, rounds: 24).aText, spring)
+    }
 }
 
 final class ExamplesTests: XCTestCase {
