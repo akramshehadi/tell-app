@@ -1,0 +1,48 @@
+import Foundation
+
+/// Everything the reveal and the saved card need to draw the plate, so both draw the same thing.
+/// Offsets are in points along the travel; times are in seconds from the start.
+public struct PlateGeometry: Equatable, Sendable {
+    public struct Track: Equatable, Sendable {
+        public let times: [Double]
+        public let offsets: [Double]
+    }
+
+    /// The exposure nearest the largest gap. Both tracks share one time grid, so one index serves both.
+    public struct GapMark: Equatable, Sendable {
+        public let index: Int
+        public let time: Double
+        public let aOffset: Double
+        public let bOffset: Double
+        public var distance: Double { abs(aOffset - bOffset) }
+    }
+
+    public let window: Double
+    public let a: Track
+    public let b: Track
+    public let gap: Gap
+    /// Nil only when `exposureCount` is below 1.
+    public let gapMark: GapMark?
+
+    public init(a specA: MotionSpec, b specB: MotionSpec, exposureCount: Int = 14, travel: Double) {
+        let gap = GapAnalysis.gap(specA, specB)
+        window = gap.window
+        self.gap = gap
+        let count = max(exposureCount, 0)
+        let times = count > 1 ? (0..<count).map { gap.window * Double($0) / Double(count - 1) } : Array(repeating: 0.0, count: count)
+        func track(_ spec: MotionSpec) -> Track {
+            Track(
+                times: times,
+                offsets: GapAnalysis.exposures(spec, count: count, window: gap.window).map { $0 * travel })
+        }
+        a = track(specA)
+        b = track(specB)
+        if count > 0 {
+            let raw = count > 1 && gap.window > 0 ? (gap.time / gap.window * Double(count - 1)).rounded() : 0
+            let index = min(max(Int(raw), 0), count - 1)
+            gapMark = GapMark(index: index, time: times[index], aOffset: a.offsets[index], bOffset: b.offsets[index])
+        } else {
+            gapMark = nil
+        }
+    }
+}
