@@ -1,0 +1,76 @@
+name: Tell
+
+options:
+  bundleIdPrefix: com.mialab
+  createIntermediateGroups: true
+  deploymentTarget:
+    macOS: "14.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+
+targets:
+  TellCore:
+    type: framework
+    platform: macOS
+    sources: [Sources/TellCore]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mialab.TellCore
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+        SKIP_INSTALL: YES
+
+  TellCoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/TellCoreTests]
+    dependencies:
+      - target: TellCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mialab.TellCoreTests
+        GENERATE_INFOPLIST_FILE: YES
+
+  Tell:
+    type: application
+    platform: macOS
+    sources: [Sources/Tell]
+    dependencies:
+      - target: TellCore
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mialab.Tell
+        PRODUCT_NAME: Tell
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tell
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+
+schemes:
+  Tell:
+    build:
+      targets:
+        Tell: all
+    test:
+      config: Debug
+      targets: [TellCoreTests]
+    run:
+      config: Debug
+  TellCore:
+    build:
+      targets:
+        TellCore: all
+    test:
+      config: Debug
+      targets: [TellCoreTests]

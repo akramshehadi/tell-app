@@ -81,3 +81,23 @@ Scope decisions:
 - Verdicts have three levels. p at or below 0.05 reads "You can tell." A score near chance reads "You were guessing." Anything between reads "Too close to call." and offers a longer test that starts fresh. Trials are never pooled after the fact, because that inflates false positives.
 - The drag-and-release mode is left out. Hapture has it, and it cannot be tested without a person at the trackpad.
 - A preference exam is left out. It is a different product.
+
+## D11. Visual direction: Exam, with two grafts (2026-12-26)
+
+Three directions were rendered from the same screen list (`design/MOCKUP_SPEC.md`) and compared from their contact sheets (`design/<name>/out/sheet.png`).
+
+| Direction | Strongest thing | Weakest thing |
+|---|---|---|
+| Plate (chronophotograph, serif verdict) | The reveal. Object-shaped exposures that build from faint to solid look like a real multiple exposure. | Bench and test screens read as an ordinary dark app. The bench is a row of rounded cards, which the brief forbids. |
+| Instrument (Braun panel, paper tape) | The result printed on a paper tape makes Save Card literal. The orange Begin key. | Dark finish reads as generic dark UI. Depth cues are faint. Keys and panels are rounded cards again. Skeuomorphic detail is costly to make convincing and adds nothing to the test. |
+| Exam (Swiss print, paper and ink, one vermilion) | Identity. A, B and X are the controls and they are the keys you press. The verdict as a headline is an image people would share. Flat ink on paper can be built precisely in SwiftUI and holds at any window size. | Exposures drawn as thin bars lose the multiple-exposure idea. Bench is airy in its lower third. The count is stated twice on the reveal. |
+
+Chosen: **Exam**. It is the only one where the look comes from the idea (an eye chart for motion) on every screen and not only on the reveal.
+
+Grafts taken from the others:
+- From Plate: exposures are the stimulus object itself, building from faint to solid, with dashed outlines at the largest gap.
+- From Instrument: a ruler under the stage, and the result laid out as a printable slip, which is what Save Card exports.
+
+Dropped from the brief draft: the New York serif verdict. One grotesque family (Helvetica Neue, which ships with macOS) carries display and text, SF Mono carries specs and numbers.
+
+Colour logic: vermilion always means the unknown or the finding (X, the full stop of the verdict, the gap bracket, a focused field). Amber and blue appear only once the test is over, for A and B, and are always doubled by a label and position.

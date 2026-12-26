@@ -14,3 +14,6 @@ proto/mondrian/paint
 proto/sprout/train
 proto/abx-probe/spring
 proto/abx-probe/disp
+Tell.xcodeproj/
+design/**/bin/
+Tell.xcodeproj/
