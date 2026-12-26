@@ -19,11 +19,12 @@ Read this first after any restart. Continue from "Next", do not start over.
 
 ## Status
 
-Read this first after any restart. Then read `DECISIONS.md` (D10, D11) and the specs in `docs/`.
-
-- Phase 1 is finished. The app is **Tell**, a blind test for motion. Evidence is in `UNIQUENESS.md`.
-- Phase 2, design: three directions were rendered and compared. **Exam** was chosen (D11). `DESIGN_BRIEF.md` is rewritten for it. The all-states refinement is in `design/final/` (agent running). Icon candidates are in `design/icon/` (round three running; `stop` is the base).
-- Phase 3, build: `TellCore` is done and committed (`966d371`), 112 tests pass, run by me. The app model and stage engine are being built from `docs/ENGINE_SPEC.md` (agent running). Screens come next, from `docs/APP_SPEC.md` and `design/final/`.
+- Phase 1 (idea, uniqueness) done. Phase 2 (design) done: Exam direction (D11), icon stop-run-2 (D12), refined screens in `design/final/`.
+- Phase 3 (build) in progress.
+  - TellCore done (142 tests pass, run by me).
+  - Engine layer done and committed as c78a453: model, stage, sounds, icon installed. `-TellSelfTest` run by me on the 160 Hz display: 4 rounds finished, 12 counted plays, 0 late frames in counted plays, logbook written.
+  - Layer 2 screens (Theme, Kit, chrome, Bench, Tell test, Reveal) being built by an agent from `docs/SCREENS_SPEC.md`.
+  - Layer 3 spec written: `docs/SCREENS3_SPEC.md` (Limit, Logbook, Settings, Help, Save Card, menus, accessibility). Not started.
 
 ## How to build and test
 
@@ -33,15 +34,14 @@ Read this first after any restart. Then read `DECISIONS.md` (D10, D11) and the s
 
 ## Next
 
-1. View `design/final/out/sheet-a.png`, `sheet-b.png`, `sheet-c.png`. Critique. One fix round if needed. Commit.
-2. Pick the icon, build the asset catalog, commit.
-3. Verify the engine layer (build, tests, `-TellSelfTest`, launch), commit.
-4. Screens layer: Bench, Test, Reveal first, then Limit, Logbook, Settings, menus, Help, Save Card, accessibility.
-5. Phase 4: five full test and polish rounds, `ISSUES.md`.
-6. Deliver: clean checkout build, README, `NEEDS_HUMAN.md`, screenshots.
+1. When the layer 2 agent reports: build, test, run `-TellSnapshot` and `-TellSelfTest` myself, launch and drive the real app, look at the Dock icon, commit.
+2. Launch a fresh agent on `docs/SCREENS3_SPEC.md`. Verify the same way, commit.
+3. Phase 4: `ISSUES.md`, at least 5 full test, fix and polish rounds.
+4. Deliver: clean-checkout build, README, NEEDS_HUMAN.md, final screenshots.
 
 ## Known issues
 
 - Nobody is at the machine, so no human has judged whether the motions feel different. This goes in `NEEDS_HUMAN.md`.
 - No trackpad, haptics or ProMotion test is possible from here. The external display runs at a fixed 160 Hz.
 - The Limit result headline differs between `design/REFINE_SPEC.md` ("You can feel 9%.") and `docs/APP_SPEC.md`. Use the short headline with the long sentence under it.
+- The first two plays right after launch had late frames in the self-test (20 ms and 69 ms gaps) and were voided. Look for the cause; check it does not happen on the first play of a real test.
