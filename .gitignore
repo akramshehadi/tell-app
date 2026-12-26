@@ -6,3 +6,9 @@ DerivedData/
 xcuserdata/
 .claude/
 scratch/
+proto/**/bin/
+proto/**/out/
+proto/**/logs/
+proto/mondrian/wl
+proto/mondrian/paint
+proto/sprout/train

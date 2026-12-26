@@ -20,7 +20,13 @@ Read this first after any restart. Continue from "Next", do not start over.
 ## Status
 
 - [x] Preflight
-- [ ] Phase 1: invent and prove unique
+- [ ] Phase 1: invent and prove unique (in progress)
+  - [x] 72 raw ideas in IDEAS.md across four passes
+  - [x] 14 ideas researched, one file each in research/. 12 exist already (D4, D7 in DECISIONS.md)
+  - [x] Prototypes run: Mondrian paint (weak), motion measurement (works, idea dropped), Sprout (stopped)
+  - [ ] Live candidates: 71 blind test for motion (partial overlap), 72 Fine Print (research running), Mondrian (fallback)
+  - [ ] Prototype riskiest tech + core interaction for the top 2 or 3 survivors
+  - [ ] Choose one, write UNIQUENESS.md
 - [ ] Phase 2: design
 - [ ] Phase 3: build
 - [ ] Phase 4: test, fix, polish (5+ rounds)
@@ -28,8 +34,9 @@ Read this first after any restart. Continue from "Next", do not start over.
 
 ## Next
 
-Phase 1: write 30+ raw ideas, shortlist 6, search for existing equivalents.
+Read `research/fine-print.md` when it lands. Prototype the blind test for motion and Fine Print (if it survives). Judge, commit to one, write UNIQUENESS.md.
 
 ## Known issues
 
-None yet.
+- Reddit cannot be searched by the research tools. UNIQUENESS.md must say so.
+- VideoToolbox encode and decode fail inside the command sandbox. Run `proto/motion` tools with the sandbox disabled.
