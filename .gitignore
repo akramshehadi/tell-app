@@ -1,0 +1,8 @@
+.DS_Store
+build/
+dd/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.claude/
+scratch/
