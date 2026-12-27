@@ -238,7 +238,7 @@ enum SelfTestChecks {
         hints["beforeXPlayed"] = [
             "model": model.answerBlockedReason as Any? ?? NSNull(), "tree": hint(of: "X is A", model) as Any? ?? NSNull(),
         ]
-        out.passes["hint.playXFirst"] = model.answerBlockedReason == "Play X first" && hint(of: "X is A", model) == "Play X first"
+        out.passes["hint.playXFirst"] = model.answerBlockedReason == "Play X first." && hint(of: "X is A", model) == "Play X first."
 
         // Round 1 with the letter x and the Left arrow, round 2 with Space and the Right arrow.
         let rounds: [(x: (String, UInt16), arrow: (String, UInt16))] = [

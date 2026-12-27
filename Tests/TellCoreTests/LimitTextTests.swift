@@ -168,4 +168,44 @@ final class LimitTextTests: XCTestCase {
         let text = LimitText.staircaseDescription(old, summary: LimitText.summary(old, reference: curve))
         XCTAssertEqual(text, "Staircase. The steps were not kept for this test. You can feel 8.9%.")
     }
+
+    func testTheThirdFigureOfADurationTestIsTheChangeInTime() {
+        let measured = LimitText.summary(result(0.109), reference: curve)
+        XCTAssertEqual([measured.changeLabel, measured.changeValue, measured.changeUnit], ["In time", "38", " ms"])
+        XCTAssertTrue(measured.detail.contains("\(measured.changeValue)\(measured.changeUnit) change"), "the table and the sentence give one figure")
+        let floor = LimitText.summary(result(0.005, floor: true), reference: curve)
+        XCTAssertEqual([floor.changeLabel, floor.changeValue, floor.changeUnit], ["In time", "<2", " ms"])
+        let ceiling = LimitText.summary(result(1.0, ceiling: true), reference: curve)
+        XCTAssertEqual([ceiling.changeLabel, ceiling.changeValue, ceiling.changeUnit], ["In time", "None", ""])
+        let quick = MotionSpec.bezier(x1: 0.4, y1: 0, x2: 0.2, y2: 1, duration: 0.05)
+        XCTAssertEqual(LimitText.summary(result(0.005, floor: true), reference: quick).changeValue, "<1")
+    }
+
+    func testTheThirdFigureOfABounceTestOnASpringIsTheDampingAtTheThreshold() {
+        let measured = LimitText.summary(result(0.12, .bounce), reference: spring)
+        XCTAssertEqual([measured.changeLabel, measured.changeValue, measured.changeUnit], ["Damping", "0.68", ""])
+        XCTAssertTrue(measured.detail.contains("change to \(measured.changeValue) "), "the table and the sentence give one figure")
+        let ceiling = LimitText.summary(result(0.75, .bounce, ceiling: true), reference: spring)
+        XCTAssertEqual([ceiling.changeLabel, ceiling.changeValue, ceiling.changeUnit], ["Damping", "None", ""])
+    }
+
+    func testTheThirdFigureKeepsThePercentageWhereThereIsNothingBetterToSay() {
+        let floor = LimitText.summary(result(0.005, .bounce, floor: true), reference: spring)
+        XCTAssertEqual([floor.changeLabel, floor.changeValue, floor.changeUnit], ["Threshold", "<0.5", "%"])
+        let notASpring = LimitText.summary(result(0.12, .bounce), reference: curve)
+        XCTAssertEqual([notASpring.changeLabel, notASpring.changeValue, notASpring.changeUnit], ["Threshold", "12", "%"])
+    }
+
+    func testTheTurnNoteSaysWhatEightAndFortyAreFromTheSessionsOwnLimits() {
+        XCTAssertEqual(
+            LimitText.turnNote,
+            "A turn is a switch between right and wrong. The test ends after \(LimitSession.maxReversals) turns, or \(LimitSession.maxTrials) rounds.")
+        XCTAssertEqual(LimitText.turnNote, "A turn is a switch between right and wrong. The test ends after 8 turns, or 40 rounds.")
+    }
+
+    func testTheTurnNoteInTwoLinesIsTheSameNoteSplitAtTheSentence() {
+        XCTAssertEqual(LimitText.turnNoteLines.count, 2)
+        XCTAssertEqual(LimitText.turnNoteLines.joined(separator: " "), LimitText.turnNote)
+        XCTAssertTrue(LimitText.turnNoteLines.allSatisfy { $0.hasSuffix(".") })
+    }
 }

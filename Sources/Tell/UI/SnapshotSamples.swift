@@ -7,7 +7,7 @@ extension Snapshot {
     // MARK: Sample state
 
     static func shots() -> [Shot] {
-        let small = CGSize(width: 860, height: 580), large = CGSize(width: 1600, height: 1000)
+        let small = CGSize(width: 860, height: 640), large = CGSize(width: 1600, height: 1000)
         var all: [Shot] = []
         for dark in [false, true] {
             let mode = dark ? "dark" : "light"
@@ -71,6 +71,8 @@ extension Snapshot {
             Shot(name: "reveal-bouncy-large", size: large, phase: .infinity, model: { result(.bouncy) }),
             Shot(name: "bench-bouncy-small", size: small, model: { bench(a: spring(0.35), b: bouncySpec) }),
             Shot(name: "test-unplayed-small", size: small, model: { test(playing: nil, played: []) }),
+            Shot(name: "test-ending-light", model: { ending() }),
+            Shot(name: "test-ending-small", size: small, model: { ending() }),
             Shot(name: "limit-test-playing-small", size: small, restAt: 0.8, model: { limitTest(played: [.a], playing: .b) }),
             Shot(name: "limit-test-playing-light", restAt: 0.8, model: { limitTest(played: [.a], playing: .b) }),
             Shot(name: "logbook-focus-light", focus: "list", model: { logbook(empty: false) }),
@@ -134,6 +136,13 @@ extension Snapshot {
         model.draft.aText = spring(0.35)
         model.draft.bText = bText ?? spring(0.30)
         model.pose(screen: .tell, tell: tellSession(answered: 4, bText: bText), playing: playing, played: played)
+        return model
+    }
+
+    /// The "End this test?" question, in place of the answers.
+    static func ending() -> AppModel {
+        let model = test(playing: nil, played: [.a, .x])
+        model.askToEnd()
         return model
     }
 

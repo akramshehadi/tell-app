@@ -71,7 +71,8 @@ public enum LogText {
         case let .limit(reference, referenceText, result):
             let name = result.dimension.rawValue
             return Row(
-                date: date, result: ResultText.limitHeadline(result, reference: reference), specA: referenceText, specB: "A, \(name) changed",
+                date: date, result: ResultText.limitHeadline(result, reference: reference) + ".", specA: referenceText,
+                specB: "A, \(name) changed",
                 count: "\(result.trials) rounds", chance: "\u{2013}")
         }
     }

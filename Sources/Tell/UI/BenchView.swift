@@ -18,18 +18,18 @@ struct BenchView: View {
 
     var body: some View {
         let grid = page.grid
-        let layout = BenchLayout(height: page.height)
+        let layout = BenchLayout(height: page.height, limit: model.draft.mode == .limit)
         let analysis = cache.analysis(for: model.draft)
         Surface {
             if model.openedOnExample && !edited { hint(grid, layout) }
             SpecFieldView(
                 letter: "A", letterX: grid.x(1), fieldW: grid.w(5), lift: layout.lift, text: aBinding,
-                status: SpecStatus(analysis.a, text: model.draft.aText, prompt: prompt(for: "A")), focused: field == "A", focus: $focus, onFocusChange: { field = $0 ? "A" : (field == "A" ? nil : field) },
+                status: SpecStatus(analysis.a, text: model.draft.aText, prompt: prompt(for: "A")), promptSize: promptSize(grid), focused: field == "A", focus: $focus, onFocusChange: { field = $0 ? "A" : (field == "A" ? nil : field) },
                 onReturn: begin, onPasteLines: { paste($0, into: .a) })
             if model.draft.mode == .tell {
                 SpecFieldView(
                     letter: "B", letterX: grid.x(7), fieldW: grid.w(5), lift: layout.lift, text: bBinding,
-                    status: SpecStatus(analysis.b, text: model.draft.bText, prompt: prompt(for: "B")), focused: field == "B", focus: $focus, onFocusChange: { field = $0 ? "B" : (field == "B" ? nil : field) },
+                    status: SpecStatus(analysis.b, text: model.draft.bText, prompt: prompt(for: "B")), promptSize: promptSize(grid), focused: field == "B", focus: $focus, onFocusChange: { field = $0 ? "B" : (field == "B" ? nil : field) },
                     onReturn: begin, onPasteLines: { paste($0, into: .b) })
             } else {
                 limitDimension(grid, layout)
@@ -69,6 +69,31 @@ struct BenchView: View {
             : "Paste a spec, like cubic-bezier(0.4, 0, 0.2, 1) 300ms"
     }
 
+    /// `note` on one line at 12 pt if it fits, else on two at the largest size from 12 down to 11 that holds it.
+    private static func noteLines(_ note: String, avail: CGFloat) -> (CGFloat, [String]) {
+        if textWidth(note, nsMono(12)) <= avail { return (12, [note]) }
+        var size: CGFloat = 12
+        while size >= 11 {
+            let words = note.split(separator: " ").map(String.init)
+            var first = ""
+            for word in words {
+                let next = first.isEmpty ? word : first + " " + word
+                if textWidth(next, nsMono(size)) > avail { break }
+                first = next
+            }
+            let second = String(note.dropFirst(first.count)).trimmingCharacters(in: .whitespaces)
+            if !first.isEmpty, textWidth(second, nsMono(size)) <= avail { return (size, [first, second]) }
+            size -= 0.5
+        }
+        return (11, [note])
+    }
+
+    /// The prompts under two empty fields share one size, the one the longer needs, so they read as a pair.
+    private func promptSize(_ grid: Grid) -> CGFloat {
+        let letters = model.draft.mode == .tell ? ["A", "B"] : ["A"]
+        return letters.map { fitMono(prompt(for: $0), size: 12, avail: grid.w(5)) }.min() ?? 12
+    }
+
     private func hint(_ grid: Grid, _ layout: BenchLayout) -> some View {
         cap(
             "Tell is a blind test for motion. Paste two animations and find out whether you can see the difference.", mono(11), size: 11, color: theme.mute,
@@ -100,9 +125,15 @@ struct BenchView: View {
                         return "dimension-\(next == 0 ? "duration" : "bounce")"
                     })
             }
-            let note = "Uses spec A only. B is A with the \(model.draft.limitDimension == .duration ? "duration" : "bounce") changed."
-            let noteSize = fitMono(note, size: 12, avail: grid.right - grid.x(7), floor: 10.5)
-            cap(note, mono(noteSize), size: noteSize, color: theme.ink, x: grid.x(7), base: 205 - up)
+            let note = "Uses spec A only. Each round plays it twice, once with the \(model.draft.limitDimension == .duration ? "duration" : "bounce") changed."
+            // On the spec column, as the lines under spec A are, and 16 pt clear of the rule under the specs. It takes a
+            // second line where one would not fit at 11 pt or more.
+            let (noteSize, noteLines) = Self.noteLines(note, avail: grid.right - x)
+            ForEach(noteLines.indices, id: \.self) { index in
+                cap(
+                    noteLines[index], mono(noteSize), size: noteSize, color: theme.ink, x: x,
+                    base: 199 - up + CGFloat(index) * 13)
+            }
         }
     }
 
@@ -137,7 +168,7 @@ struct BenchView: View {
                     return "mode-limit"
                 })
             ChoiceTab(
-                id: "mode-limit", title: "Limit", sub: "the smallest change you can feel, uses A only", selected: model.draft.mode == .limit,
+                id: "mode-limit", title: "Limit", sub: "the smallest you can feel", selected: model.draft.mode == .limit,
                 x: grid.x(10), y: layout.tabsY, w: grid.w(3), focus: $focus,
                 hint: "Finds the smallest change you can feel.",
                 choose: { model.draft.mode = .limit },
@@ -231,7 +262,7 @@ struct BenchView: View {
                     reduceMotion
                         ? "Reduce Motion is on in System Settings. Tell still plays both motions, because motion is the thing it compares."
                         : model.draft.mode == .limit
-                        ? "A turn is a switch between right and wrong. The test ends after \(LimitSession.maxReversals)."
+                        ? LimitText.turnNote
                         : "Springs and curves are evaluated with Apple\u{2019}s own Spring and UnitCurve types.",
                     mono(10.5), size: 10.5, color: theme.mute, x: grid.x(1), base: base)
             }

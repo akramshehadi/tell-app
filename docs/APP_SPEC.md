@@ -95,7 +95,7 @@ Menu items are disabled when they do not apply. Single-letter keys are handled b
 
 ## Window
 
-Default 1200 by 780, minimum 860 by 580, resizable, full screen. The stage scales with the window. One main window. Closing it quits the app (`applicationShouldTerminateAfterLastWindowClosed` true).
+Default 1200 by 780, minimum 860 by 640, resizable, full screen. The stage scales with the window. One main window. Closing it quits the app (`applicationShouldTerminateAfterLastWindowClosed` true).
 
 ## Sound
 

@@ -43,8 +43,8 @@ struct RevealContent: View {
         return [
             Figure(label: "Correct", value: "\(result.correct)", unit: " of \(result.rounds)", column: 1, span: 3),
             Figure(
-                label: "Pure guessing does this well", value: under ? String(chance.dropFirst(6)) : chance, unit: " of the time",
-                prefix: under ? "under" : "", shortLabel: "Guessing does this well", column: 4, span: 3),
+                label: "Guessing does this well", value: under ? String(chance.dropFirst(6)) : chance, unit: " of the time",
+                prefix: under ? "under" : "", column: 4, span: 3),
             Figure(label: "Largest gap", value: ResultText.gapPoints(result.gap, travel: travel), unit: " pt", column: 7, span: 3),
             Figure(label: "Gap at", value: "\(Int((result.gap.time * 1000).rounded()))", unit: " ms", column: 10, span: 3),
         ]

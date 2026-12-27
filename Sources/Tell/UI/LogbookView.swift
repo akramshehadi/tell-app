@@ -26,20 +26,23 @@ struct LogbookView: View {
 
     private var empty: some View {
         let grid = page.grid
-        let size = min(76, LimitLayout.fittingSize("No tests yet", width: grid.content))
+        let size = min(DisplayLine.titleSize, LimitLayout.fittingSize("No tests yet", width: grid.content))
+        let base = DisplayLine.base(size: size)
+        let noteSize = DisplayLine.subtitleSize(1)
+        let noteBase = DisplayLine.subtitleBase(headlineBase: base, size: size, 1)
         return Surface {
             cap(
-                "No tests yet.", HN.f("Bold", size), size: size, color: theme.ink, x: grid.x(1), base: 72 + size * 0.714 + 24,
-                tracking: -0.034 * size, lsb: bearing("N", "HelveticaNeue-Bold", size))
+                "No tests yet.", HN.f("Bold", size), size: size, color: theme.ink, x: grid.x(1), base: base,
+                tracking: -0.034 * size, lsb: bearing("N", "HelveticaNeue-Bold", size), display: true)
             .accessibilityAddTraits(.isHeader)
-            cap(
-                "Finished tests are kept here, on this Mac.", HN.f("Medium", 22), size: 22, color: theme.mute, x: grid.x(1),
-                base: 72 + size * 0.714 + 24 + 56, width: grid.content)
+            DisplayLine.subtitle(
+                "Finished tests are kept here, on this Mac.", theme: theme, size: noteSize, x: grid.x(1), base: noteBase,
+                width: grid.content, secondary: true)
             ActionRow(
                 items: [
                     ActionItem(
                         id: "new", title: "New test", keys: "\u{2318}N", hint: "Goes back to the Bench.", action: model.newTest)
-                ], y: 72 + size * 0.714 + 24 + 96, height: 48, focus: $focus)
+                ], y: noteBase + 40, height: 48, focus: $focus)
         }
     }
 
@@ -49,7 +52,9 @@ struct LogbookView: View {
         let grid = page.grid
         let entries = model.logbook.entries
         let layout = LimitLayout(page: page, headlineFit: 200)
-        let listTop: CGFloat = 214
+        let titleBase = DisplayLine.base(size: DisplayLine.titleSize)
+        let ruleY = titleBase + 28
+        let listTop = ruleY + 46
         let actionsY = layout.actionsY
         let columns: [(String, Int, Bool)] = [
             ("Date", 1, false), ("Result", 3, false), ("Specs", 6, false), ("Count", 11, false), ("Chance", 12, true),
@@ -57,14 +62,14 @@ struct LogbookView: View {
         let reference = now ?? Date()
         return Surface {
             cap(
-                "Logbook", HN.f("Bold", 72), size: 72, color: theme.ink, x: grid.x(1), base: 140, tracking: -2.4,
-                lsb: bearing("L", "HelveticaNeue-Bold", 72))
+                "Logbook", HN.f("Bold", DisplayLine.titleSize), size: DisplayLine.titleSize, color: theme.ink, x: grid.x(1),
+                base: titleBase, tracking: -2.4, lsb: bearing("L", "HelveticaNeue-Bold", DisplayLine.titleSize), display: true)
             .accessibilityAddTraits(.isHeader)
-            rect(grid.margin, 168, grid.content, 2, theme.ink)
+            rect(grid.margin, ruleY, grid.content, 2, theme.ink)
             ForEach(columns.indices, id: \.self) { index in
                 let column = columns[index]
                 label(
-                    column.0, theme, x: grid.x(column.1) - (column.1 == 11 ? Grid.gutter : 0), base: 196, size: 9.5,
+                    column.0, theme, x: grid.x(column.1) - (column.1 == 11 ? Grid.gutter : 0), base: ruleY + 28, size: 9.5,
                     width: column.2 ? grid.w(1) : nil, trailing: column.2)
             }
             rect(grid.margin, listTop - 1, grid.content, 1, theme.ink)

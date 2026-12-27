@@ -37,7 +37,26 @@ enum LayoutReport {
                 problems.append("text overlaps text: \(label(a.0)) over \(label(b.0))")
             }
         }
+        if gridded { problems += displayProblems(marks.filter(\.display), grid: grid) }
         return Entry(name: name, size: size, fittingWidth: widest, fittingHeight: lowest, problems: problems)
+    }
+
+    /// The display line of a screen starts at the shared cap line, is never set under the floor, and is never set
+    /// smaller than the Logbook title unless its own width is what stops it.
+    private static func displayProblems(_ marks: [Mark], grid: Grid) -> [String] {
+        var problems: [String] = []
+        for mark in marks {
+            let size = mark.rect.height / DisplayLine.capRatio
+            let top = mark.rect.minY - Page.titleBar
+            if abs(top - DisplayLine.capTop) > 0.5 {
+                problems.append("display line starts \(top) pt below the header, not \(DisplayLine.capTop): \(label(mark))")
+            }
+            if size < DisplayLine.floorSize - 0.5 { problems.append("display line is set at \(size) pt, under \(DisplayLine.floorSize): \(label(mark))") }
+            if size < DisplayLine.titleSize - 0.5 && mark.rect.width < grid.content * 0.9 {
+                problems.append("display line is set at \(size) pt, under the Logbook title's \(DisplayLine.titleSize), with width to spare: \(label(mark))")
+            }
+        }
+        return problems
     }
 
     private static func label(_ mark: Mark) -> String {

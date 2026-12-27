@@ -48,7 +48,7 @@ struct CardView: View {
         case let .limit(reference, _, result):
             let summary = LimitText.summary(result, reference: reference)
             let fit = LimitLayout.fittingSize(summary.headline, width: page.grid.content)
-            LimitContent(result: result, summary: summary, layout: LimitLayout(page: page, headlineFit: fit, hasStopped: summary.stopped != nil))
+            LimitContent(result: result, summary: summary, layout: LimitLayout(page: page, headlineFit: fit, summary: summary))
         }
     }
 
@@ -64,7 +64,7 @@ struct CardView: View {
         let rate = "\(Int(entry.refreshRate.rounded())) Hz display."
         switch entry.kind {
         case let .tell(_, _, _, _, result): return "Blind test, \(result.rounds) rounds. A, B and a hidden X. \(rate)"
-        case let .limit(_, _, result): return "Staircase test, \(result.trials) rounds. A against altered copies of A. \(rate)"
+        case let .limit(_, _, result): return "Limit test, \(result.trials) rounds. A against altered copies of A. \(rate)"
         }
     }
 

@@ -12,18 +12,19 @@ struct Header: View {
     let focus: FocusID
 
     private static let slotWidth: CGFloat = 80
+    private static let menuInset: CGFloat = 3.5
 
     var body: some View {
         let grid = page.grid
         Surface {
             rect(grid.margin, 26, grid.content, 2, theme.ink)
             label("Tell", theme, x: grid.x(1), base: 49, size: 11, color: theme.ink, bold: true)
-            label(section, theme, x: grid.x(5), base: 49, size: 11, color: theme.ink)
+            label(section(grid), theme, x: grid.x(5), base: 49, size: 11, color: theme.ink)
             if model.screen == .bench {
                 examples(grid)
             } else if let echo {
                 let avail = grid.right - Self.slotWidth - 24 - grid.x(8)
-                if hnWidth(echo.uppercased(), "HelveticaNeue-Medium", 11, tracking: 1.6) <= avail {
+                if echoWidth(echo) <= avail {
                     label(echo, theme, x: grid.x(8), base: 49, size: 11)
                 }
             }
@@ -68,6 +69,18 @@ struct Header: View {
         }
     }
 
+    /// The two tests share one rule for dropping their summary: the longer of the two summaries decides for both,
+    /// so the window width where the text disappears is the same going from one test to the other.
+    private func echoWidth(_ echo: String) -> CGFloat {
+        func width(_ text: String) -> CGFloat { hnWidth(text.uppercased(), "HelveticaNeue-Medium", 11, tracking: 1.6) }
+        guard model.screen.isTest else { return width(echo) }
+        let dot = "  \u{00B7}  "
+        let stimulus = model.draft.stimulus.rawValue.capitalized
+        let blind = [stimulus, "Blind test", "00 rounds"].joined(separator: dot)
+        let limit = [stimulus, "Limit", "Duration"].joined(separator: dot)
+        return max(width(blind), width(limit), width(echo))
+    }
+
     private func examples(_ grid: Grid) -> some View {
         Menu {
             ForEach(Examples.all) { example in
@@ -78,7 +91,17 @@ struct Header: View {
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         .accessibilityLabel("Examples").accessibilityHint("Loads a ready-made pair of animations.")
-        .offset(x: grid.x(8), y: 38)
+        // The menu button insets its label, so the button starts that far left of the column for the text to start on it.
+        .offset(x: grid.x(8) - Self.menuInset, y: 38)
+    }
+
+    /// A fresh result says it is kept when the words fit before the echo's column, and says only "Result" when not.
+    private func section(_ grid: Grid) -> String {
+        if model.screen.isResult && model.resultKept {
+            let kept = "Result  \u{00B7}  Kept in the logbook"
+            if hnWidth(kept.uppercased(), "HelveticaNeue-Medium", 11, tracking: 1.6) <= grid.x(8) - grid.x(5) - 24 { return kept }
+        }
+        return section
     }
 
     private var section: String {

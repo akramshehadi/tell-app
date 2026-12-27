@@ -9,23 +9,28 @@ public struct PlateGeometry: Equatable, Sendable {
 
         /// The exposures worth drawing, as indexes: each at least `minimumSeparation` from the last one drawn, so a
         /// motion that settles does not overprint itself into a bar. The first and the final resting one always stay.
-        public var drawn: [Int] {
+        public var drawn: [Int] { drawn(avoiding: nil) }
+
+        /// `drawn` without any exposure that would sit within `minimumSeparation` of `mark`, the dashed square of the
+        /// gap, which is its own mark and not one of the regular exposures.
+        public func drawn(avoiding mark: Double?) -> [Int] {
             guard let last = offsets.indices.last else { return [] }
             var kept = [0]
             for index in 1..<max(last, 1) where abs(offsets[index] - offsets[kept[kept.count - 1]]) >= PlateGeometry.minimumSeparation {
                 kept.append(index)
             }
             if last > 0 { kept.append(last) }
-            return kept
+            guard let mark else { return kept }
+            return kept.filter { abs(offsets[$0] - mark) >= PlateGeometry.minimumSeparation }
         }
     }
 
     /// Points on the plate below which one exposure would sit on the last.
     public static let minimumSeparation = 2.0
 
-    /// The exposure nearest the largest gap. Both tracks share one time grid, so one index serves both.
+    /// Both motions at the moment of the largest gap, which falls between exposures, so it is its own mark and its
+    /// distance is the labelled one.
     public struct GapMark: Equatable, Sendable {
-        public let index: Int
         public let time: Double
         public let aOffset: Double
         public let bOffset: Double
@@ -48,7 +53,7 @@ public struct PlateGeometry: Equatable, Sendable {
     public let a: Track
     public let b: Track
     public let gap: Gap
-    /// Nil only when `exposureCount` is below 1.
+    /// Nil only when `exposureCount` is below 1, which draws no plate at all.
     public let gapMark: GapMark?
 
     public init(a specA: MotionSpec, b specB: MotionSpec, exposureCount: Int = 14, travel: Double) {
@@ -66,9 +71,8 @@ public struct PlateGeometry: Equatable, Sendable {
         a = track(specA)
         b = track(specB)
         if count > 0 {
-            let raw = count > 1 && gap.window > 0 ? (gap.time / gap.window * Double(count - 1)).rounded() : 0
-            let index = min(max(Int(raw), 0), count - 1)
-            gapMark = GapMark(index: index, time: times[index], aOffset: a.offsets[index], bOffset: b.offsets[index])
+            gapMark = GapMark(
+                time: gap.time, aOffset: specA.progress(at: gap.time) * travel, bOffset: specB.progress(at: gap.time) * travel)
         } else {
             gapMark = nil
         }

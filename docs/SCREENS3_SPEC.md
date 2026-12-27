@@ -7,7 +7,7 @@ Where this file and the mockups disagree, this file wins.
 ## Limit test (`limit-test-dark.png`)
 
 - Same stage band as the Tell test. Two letter blocks, A and B, with `PLAY A [A]` and `PLAY B [B]`. No X. No vermilion letter: here vermilion marks only the current round stroke.
-- Question `Which was quicker?` (or `Which was bouncier?` for the bounce dimension). Answer buttons `A ←` with `A was quicker` under it and `B →` with `B was quicker`. Until both have been played once they are outlined at 30% ink with `Play both first`.
+- Question `Which was quicker?` (or `Which was bouncier?` for the bounce dimension). Answer buttons `A ←` with `A was quicker` under it and `B →` with `B was quicker`. Until both have been played once they are outlined at 30% ink with `Play both first.`.
 - Progress: one stroke per answered round, growing to the right, the current one vermilion. Reversal rounds get a small dot above their stroke only after the test has ended (on the result), never during it. Label: `ROUND 9 · REVERSAL 3 OF 8`. Right side: `Nothing is marked right or wrong.`
 - The inline end-test confirmation, Cmd-Z step back if the model supports it (hide the menu item if not), late-frame notice and sounds behave as in the Tell test.
 

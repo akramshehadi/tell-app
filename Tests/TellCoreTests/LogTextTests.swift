@@ -59,17 +59,17 @@ final class LogTextTests: XCTestCase {
             LogText.row(for: limitEntry(result, at: date(26, 14, 5)), now: date(30, 0, 0), calendar: calendar)
         }
         let measured = row(LimitResult(threshold: 0.089, dimension: .duration, trials: 20, reversals: 8, hitCeiling: false, hitFloor: false))
-        XCTAssertEqual(measured.result, "You can feel 8.9%")
+        XCTAssertEqual(measured.result, "You can feel 8.9%.")
         XCTAssertEqual(measured.specA, ".snappy")
         XCTAssertEqual(measured.specB, "A, duration changed")
         XCTAssertEqual(measured.chance, "\u{2013}")
         XCTAssertEqual(measured.count, "20 rounds")
         let floor = row(LimitResult(threshold: 0.005, dimension: .bounce, trials: 24, reversals: 3, hitCeiling: false, hitFloor: true))
-        XCTAssertEqual(floor.result, "Below 0.5%")
+        XCTAssertEqual(floor.result, "Below 0.5%.")
         XCTAssertEqual(floor.specB, "A, bounce changed")
         XCTAssertEqual(floor.chance, "\u{2013}")
         let ceiling = row(LimitResult(threshold: 1, dimension: .duration, trials: 12, reversals: 0, hitCeiling: true, hitFloor: false))
-        XCTAssertEqual(ceiling.result, "Not felt at 100%")
+        XCTAssertEqual(ceiling.result, "Not felt at 100%.")
     }
 
     func testChanceIsAPercentageWithOnePrecisionAndAFloor() {

@@ -5,6 +5,8 @@ struct Mark: Equatable {
     var rect: CGRect
     /// The words of a piece of text, nil for a shape.
     var text: String?
+    /// The display line of a screen: its verdict, headline or title.
+    var display = false
 }
 
 struct MarksKey: PreferenceKey {
@@ -32,12 +34,13 @@ private struct Marked: ViewModifier {
     let capHeight: CGFloat?
     /// `cap` shifts its box left by the first glyph's side bearing so the ink, not the box, sits on the grid line.
     var bearing: CGFloat = 0
+    var display = false
 
     func body(content: Content) -> some View {
         if measuring {
             content.background(
                 GeometryReader { proxy in
-                    Color.clear.preference(key: MarksKey.self, value: [Mark(rect: rect(proxy), text: text)])
+                    Color.clear.preference(key: MarksKey.self, value: [Mark(rect: rect(proxy), text: text, display: display)])
                 })
         } else {
             content
@@ -63,8 +66,8 @@ private struct CapSpace: ViewModifier {
 extension View {
     func marked(_ text: String? = nil) -> some View { modifier(Marked(text: text, capHeight: nil)) }
     /// The text of `cap`: its mark is `capHeight` tall, from the top of its capitals.
-    func markedText(_ words: String, capHeight: CGFloat, bearing: CGFloat = 0) -> some View {
-        modifier(Marked(text: words, capHeight: capHeight, bearing: bearing))
+    func markedText(_ words: String, capHeight: CGFloat, bearing: CGFloat = 0, display: Bool = false) -> some View {
+        modifier(Marked(text: words, capHeight: capHeight, bearing: bearing, display: display))
     }
     func capSpace() -> some View { modifier(CapSpace()) }
 }

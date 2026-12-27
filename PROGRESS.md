@@ -41,19 +41,23 @@ Read this first after any restart. Continue from "Next", do not start over.
 
 ## Next
 
-Resumed on 2026-12-26. The user came back, opened the app and found Begin grey (row 68). Fixed and committed as 091dc1e: the Bench opens on the first example whenever nothing is saved (D18). Rows 60 to 67 are fixed, verified in the real app and committed as 778916b. 208 tests pass.
+Read this first after a restart. State on 2026-12-26, evening.
 
-Rule for every test launch: pass `-TellDataDirectory` with a path inside the project. A plain launch writes to the user's `~/Library/Application Support/Tell/`. That folder holds one Logbook entry from a Phase 3 hand test. It is not the user's and was left in place because deleting it needs their consent.
+Rule for every test launch: pass `-TellDataDirectory` with a path inside the project. A plain launch writes to the user's `~/Library/Application Support/Tell/`. That folder holds one Logbook entry from a Phase 3 hand test. It was left in place because deleting it needs the user's consent.
 
-Round 3, done by me on 2026-12-26:
-- Hand tests in the real app: rapid clicking, quit in mid test and relaunch, a 27 s spring refused, modifiers named, Replay Reveal on an open entry (row 82).
-- Performance: frame survey 0 late frames in 18400 at 160 Hz. Idle on the Logbook for 30 s: 0.0% CPU, 92 MB, flat.
-- Both reviews ran on `scratch/snap11` and both said no. Findings are rows 69 to 92. My choices are in D19.
-- A fresh `implementer` has the consolidated list (items A to N in its brief, rows 69 to 90). It writes snapshots to `scratch/snap12`. Nothing of its work is verified or committed yet.
+The screen is locked. The real app refuses clicks and keys until the user unlocks it, and I must not unlock it. Screenshots, `-TellSnapshot`, `-TellSelfTest` and `-TellFrameSurvey` still work. The self-test now presses the header links, the keys, the menu items and runs a test at the minimum window size (commit 8cbada6).
 
-1. When the implementer reports: build with no warnings, tests, `scratch/snap12/layout-report.json` with no problems, self-test, look at the changed screens at all sizes, check in the real app (navigation links, Begin on column 7, one-line spec field, Logbook selection, a test in a small window records its real travel). Close rows 69 to 90, commit.
-2. Rounds 4 and 5 at least, each a full pass with two fresh reviews, until one round finds no functional bug and no embarrassing visual flaw.
-3. Deliver: clean-checkout build, README.md (not written yet), NEEDS_HUMAN.md, final screenshots of the real app.
+The `video/` folder is not mine. It appeared on 2026-12-26 between 17:56 and 18:02. Do not edit, stage or commit it. Stage files by path, never with `git add -A`.
+
+Round 3 is done and committed as 3ad33f0 (rows 69 to 90 closed, 219 tests, 85 snapshots, self-test clean).
+
+Round 4 is done and committed (rows 93 to 111 closed, D20 and D21, 226 tests, 87 snapshots in `scratch/snap17`, self-test clean in `scratch/selftest16.json`). It was not a clean round: both reviews said no, so round 5 is required.
+
+The self-test and the frame survey hang when the display is asleep. Start `caffeinate -u -d -t 400` in the background first.
+
+1. Round 5: two fresh reviews on a new snapshot set (`scratch/snap18` or later), break and performance checks, fixes through a fresh `implementer`, my own verification, commit. Repeat until one round finds no functional bug and no embarrassing visual flaw.
+2. Deliver: `README.md` exists as a draft and is not committed. It needs a `screenshots/` folder, a recheck of every claim (minimum window is 860x640, frame figures from D21) and the items in `NEEDS_HUMAN.md`. Then a clean-checkout build and launch with `-TellDataDirectory`, and a check against every DELIVER item.
+3. Hand checks owed if the screen unlocks are `NEEDS_HUMAN.md` item 7.
 
 ## Known issues
 

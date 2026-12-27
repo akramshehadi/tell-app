@@ -130,14 +130,24 @@ struct AnswerControl: View {
     let enabled: Bool
     let hint: String
     var emphasis = false
+    /// A pair of controls passes the smaller of their two fitted sizes so both labels match.
+    var textSize: CGFloat?
     let focus: FocusID
     let action: () -> Void
+
+    /// The text gives way to the arrow at the right before it can run into it.
+    static func fittedSize(_ text: String, arrow: String, w: CGFloat) -> CGFloat {
+        let room = w - 22 - 12 - 22 - hnWidth(arrow, "HelveticaNeue-Medium", 26)
+        let wide = hnWidth(text, "HelveticaNeue-Bold", 28, tracking: -0.5)
+        return wide > room ? max(16, (28 * room / wide).rounded(.down)) : 28
+    }
 
     var body: some View {
         let color = enabled ? theme.ink : theme.ink.opacity(0.3)
         PlacedButton(id: id, x: x, y: y, w: w, h: 64, enabled: enabled, label: text, hint: hint, focus: focus, action: action) {
             frameRect(0, 0, w, 64, color, enabled ? 2 : 1)
-            cap(withX(text, theme, color).font(HN.f("Bold", 28)).tracking(-0.5), size: 28, x: 22, base: 44)
+            let size = textSize ?? Self.fittedSize(text, arrow: arrow, w: w)
+            cap(withX(text, theme, color).font(HN.f("Bold", size)).tracking(-0.5 * size / 28), size: size, x: 22, base: 44)
             cap(arrow, HN.f("Medium", 26), size: 26, color: color, x: 0, base: 44, width: w - 22, trailing: true)
         }
     }

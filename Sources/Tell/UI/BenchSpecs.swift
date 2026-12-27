@@ -59,6 +59,8 @@ struct SpecFieldView: View {
     let lift: CGFloat
     @Binding var text: String
     let status: SpecStatus
+    /// The size of the prompt under an empty field, shared by A and B so the two read alike.
+    var promptSize: CGFloat?
     let focused: Bool
     let focus: FocusID
     let onFocusChange: (Bool) -> Void
@@ -79,13 +81,14 @@ struct SpecFieldView: View {
             label("Spec \(letter)", theme, x: fieldX, base: 107 + up).accessibilityHidden(true)
             SpecTextField(
                 text: $text, label: "Spec \(letter)", hint: "An animation to compare, such as a spring or a cubic bezier.",
+                width: fieldW, editing: on,
                 onFocusChange: onFocusChange, onReturn: onReturn, onPasteLines: onPasteLines
             )
             .frame(width: fieldW, height: 20)
             .clipped()
             .offset(x: fieldX, y: 123 + up)
             rect(fieldX, 148 + up, fieldW, on ? 2 : 1, on ? theme.accent : theme.ink)
-            if forced == "spec\(letter)" { rect(fieldX + min(textWidth(text, nsMono(14, .medium)) + 1, fieldW - 2), 124 + up, 2, 18, theme.accent) }
+            if forced == "spec\(letter)" { rect(fieldX + min(textWidth(text, nsMono(SpecTextField.size, .medium)) + 1, fieldW - 2), 124 + up, 2, 18, theme.accent) }
             statusLine(fieldX: fieldX, up: up)
         }
     }
@@ -105,7 +108,7 @@ struct SpecFieldView: View {
             }
         case let .empty(prompt):
             // A prompt is a sentence, so it loses its tail rather than its middle.
-            let size = fitMono(prompt, size: 12, avail: fieldW)
+            let size = promptSize ?? fitMono(prompt, size: 12, avail: fieldW)
             cap(tailTruncated(prompt, nsMono(size), to: fieldW), mono(size), size: size, color: theme.mute, x: fieldX, base: 186 + up)
         case let .error(message, suggestion):
             frameRect(fieldX, 161 + up, 7, 7, theme.ink, 1)

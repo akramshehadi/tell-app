@@ -30,25 +30,47 @@ final class PlateGeometryTests: XCTestCase {
         XCTAssertEqual(PlateGeometry(a: a, b: b, exposureCount: 1, travel: 100).exposureInterval, 0)
     }
 
-    func testGapMarkSnapsToTheNearestExposureTime() throws {
+    func testGapMarkIsAtTheTrueGapMomentNotTheNearestExposure() throws {
+        // Row 96: this pair put the bracket at 192 ms and 172 pt while the label said 234 ms and 199 pt.
+        let bouncyA = MotionSpec.spring(response: 0.35, dampingRatio: 0.8)
+        let bouncyB = MotionSpec.spring(response: 0.45, dampingRatio: 0.4)
+        for count in [6, 14, 40] {
+            for travel in [120.0, 460.0, 800.0, 1300.0] {
+                let plate = PlateGeometry(a: bouncyA, b: bouncyB, exposureCount: count, travel: travel)
+                let mark = try XCTUnwrap(plate.gapMark)
+                XCTAssertEqual(mark.time, plate.gap.time, accuracy: 1e-12)
+                XCTAssertEqual(mark.aOffset, bouncyA.progress(at: plate.gap.time) * travel, accuracy: 1e-9)
+                XCTAssertEqual(mark.bOffset, bouncyB.progress(at: plate.gap.time) * travel, accuracy: 1e-9)
+                XCTAssertEqual(mark.distance, plate.gap.maxDifference * travel, accuracy: 0.5, "count \(count), travel \(travel)")
+            }
+        }
+        let plate = PlateGeometry(a: bouncyA, b: bouncyB, exposureCount: 14, travel: 800)
+        XCTAssertEqual(try XCTUnwrap(plate.gapMark).distance, 199, accuracy: 0.5)
+    }
+
+    func testGapMarkAgreesWithTheLabelledDistanceForOrdinaryPairsToo() throws {
         let plate = PlateGeometry(a: a, b: b, exposureCount: 14, travel: 640)
         let mark = try XCTUnwrap(plate.gapMark)
-        let nearest = plate.a.times.indices.min { abs(plate.a.times[$0] - plate.gap.time) < abs(plate.a.times[$1] - plate.gap.time) }
-        XCTAssertEqual(mark.index, nearest)
-        XCTAssertEqual(mark.time, plate.a.times[mark.index])
-        XCTAssertEqual(mark.aOffset, plate.a.offsets[mark.index])
-        XCTAssertEqual(mark.bOffset, plate.b.offsets[mark.index])
-        XCTAssertEqual(mark.distance, abs(mark.aOffset - mark.bOffset), accuracy: 1e-12)
         XCTAssertEqual(plate.gap, GapAnalysis.gap(a, b))
-        // A snapped exposure can only show less than the true peak, and not by much at 14 exposures.
-        XCTAssertLessThanOrEqual(mark.distance, plate.gap.maxDifference * 640 + 1e-9)
-        XCTAssertGreaterThan(mark.distance, plate.gap.maxDifference * 640 * 0.6)
+        XCTAssertEqual(mark.distance, plate.gap.maxDifference * 640, accuracy: 0.5)
+        XCTAssertEqual(mark.distance, abs(mark.aOffset - mark.bOffset), accuracy: 1e-12)
+    }
+
+    func testDrawnLeavesOutExposuresNextToTheDashedMark() {
+        let plate = PlateGeometry(a: .linear(duration: 0.3), b: .linear(duration: 0.4), exposureCount: 14, travel: 1300)
+        let plain = plate.b.drawn
+        let target = plate.b.offsets[5] + 1
+        let without = plate.b.drawn(avoiding: target)
+        XCTAssertFalse(without.contains(5))
+        XCTAssertEqual(without, plain.filter { $0 != 5 && abs(plate.b.offsets[$0] - target) >= PlateGeometry.minimumSeparation })
+        XCTAssertEqual(plate.b.drawn(avoiding: nil), plain)
+        XCTAssertEqual(plate.b.drawn(avoiding: -500), plain)
     }
 
     func testIdenticalSpecsHaveNoDistanceAtTheMark() throws {
         let plate = PlateGeometry(a: a, b: a, travel: 640)
         XCTAssertEqual(try XCTUnwrap(plate.gapMark).distance, 0)
-        XCTAssertEqual(plate.gapMark?.index, 0)
+        XCTAssertEqual(plate.gapMark?.time, 0)
     }
 
     func testDegenerateCounts() {
@@ -56,7 +78,7 @@ final class PlateGeometryTests: XCTestCase {
         XCTAssertTrue(PlateGeometry(a: a, b: b, exposureCount: -3, travel: 1).a.offsets.isEmpty)
         let one = PlateGeometry(a: a, b: b, exposureCount: 1, travel: 10)
         XCTAssertEqual(one.a.offsets, [0])
-        XCTAssertEqual(one.gapMark?.index, 0)
+        XCTAssertNotNil(one.gapMark)
     }
 
     func testDrawnExposuresSkipOnesWithin2PtOfTheLastDrawn() {

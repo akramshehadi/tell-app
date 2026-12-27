@@ -5,7 +5,12 @@ import SwiftUI
 /// and saved the moment it changes.
 struct SettingsView: View {
     static let width: CGFloat = 480
-    static let height: CGFloat = 604
+    /// Every band is 28 pt from its rule to its title's baseline and 28 pt from its last baseline to the next rule.
+    /// A band with a note is taller by the note, and the last band ends in its action's own ruled cell.
+    private static let bandHeights: [CGFloat] = [108, 108, 141, 140]
+    private static let top: CGFloat = 26
+    private static let bottomMargin: CGFloat = 24
+    static let height: CGFloat = top + bandHeights.reduce(0, +) + bottomMargin
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -14,7 +19,6 @@ struct SettingsView: View {
     let model: AppModel
 
     private let margin: CGFloat = 32
-    private let rowHeight: CGFloat = 138
 
     var body: some View {
         let theme = Theme.resolved(dark: colorScheme == .dark, increasedContrast: contrast == .increased)
@@ -39,7 +43,7 @@ struct SettingsView: View {
         .background(theme.bg)
     }
 
-    private func top(_ index: Int) -> CGFloat { 26 + CGFloat(index) * rowHeight }
+    private func top(_ index: Int) -> CGFloat { Self.top + Self.bandHeights[..<index].reduce(0, +) }
 
     private func choiceRow<Value: Equatable>(
         _ index: Int, theme: Theme, title: String, options: [(String, Value)], selected: Value, hint: String, note: String? = nil,
@@ -62,9 +66,9 @@ struct SettingsView: View {
                     })
             }
             if let note {
-                cap(note, HN.f("Regular", 12), size: 12, color: theme.mute, x: margin, base: y + 40 + 64 + 18, width: Self.width - 2 * margin)
+                cap(note, HN.f("Regular", 12), size: 12, color: theme.mute, x: margin, base: y + 113, width: Self.width - 2 * margin)
             }
-            rect(margin, y + rowHeight, Self.width - 2 * margin, 1, theme.hair)
+            rect(margin, y + Self.bandHeights[index], Self.width - 2 * margin, 1, theme.hair)
         }
     }
 
@@ -78,12 +82,16 @@ struct SettingsView: View {
             cap(line.text, mono(line.size), size: line.size, color: theme.ink, x: margin, base: y + 56)
                 .accessibilityLabel("Data folder, \(path)")
             cap("Nothing leaves this Mac.", HN.f("Regular", 12), size: 12, color: theme.mute, x: margin, base: y + 80)
+            // An action cell as on the result screens: ink hairlines above and below, its label at the left.
+            let cell: CGFloat = 44
+            rect(margin, y + 96, Self.width - 2 * margin, 1, theme.ink)
+            rect(margin, y + 96 + cell, Self.width - 2 * margin, 1, theme.ink)
             PlacedButton(
-                id: "finder", x: margin, y: y + 92, w: 120, h: 16, label: "Show in Finder",
+                id: "finder", x: margin - 12, y: y + 97, w: Self.width - 2 * margin + 24, h: cell - 1, label: "Show in Finder",
                 hint: "Opens the folder that holds your Logbook and settings.", mark: .underline, focus: $focus,
                 action: showInFinder
             ) {
-                cap("Show in Finder", HN.f("Medium", 12), size: 12, color: theme.ink, x: 0, base: 12)
+                cap("Show in Finder", HN.f("Medium", 15), size: 15, color: theme.ink, x: 12, base: (cell - 1) / 2 + 5.5)
             }
         }
     }

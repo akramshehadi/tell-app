@@ -33,13 +33,11 @@ struct Headline {
         return Surface {
             cap(
                 line.font(HN.f("Bold", size)).tracking(Self.trackingPerPoint * size), size: size, x: x,
-                base: layout.headlineBase, lsb: bearing(String(text.prefix(1)), Self.postScript, size))
+                base: layout.headlineBase, lsb: bearing(String(text.prefix(1)), Self.postScript, size), words: text + ".", display: true)
             .accessibilityAddTraits(.isHeader)
             .accessibilityLabel(text + ".")
             if let note {
-                cap(
-                    note, HN.f("Regular", layout.noteSize), size: layout.noteSize, color: theme.ink.opacity(0.75), x: x,
-                    base: layout.noteBase)
+                DisplayLine.subtitle(note, theme: theme, size: layout.noteSize, x: x, base: layout.noteBase)
             }
         }
     }

@@ -39,10 +39,10 @@ func seg(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) -> Path {
 /// Text placed by baseline: `base` is the y of the baseline and the view is exactly cap-height tall.
 func cap(
     _ text: Text, size: CGFloat, x: CGFloat, base: CGFloat, width: CGFloat? = nil, trailing: Bool = false,
-    lsb: CGFloat = 0, centered: Bool = false, words: String? = nil
+    lsb: CGFloat = 0, centered: Bool = false, words: String? = nil, display: Bool = false
 ) -> some View {
     let capHeight = size * 0.714
-    return text.fixedSize().markedText(words ?? "text", capHeight: capHeight, bearing: lsb)
+    return text.fixedSize().markedText(words ?? "text", capHeight: capHeight, bearing: lsb, display: display)
         .alignmentGuide(.top) { $0[.firstTextBaseline] - capHeight }
         .alignmentGuide(.bottom) { $0[.firstTextBaseline] }
         .frame(width: width, height: capHeight, alignment: centered ? .top : (trailing ? .topTrailing : .topLeading))
@@ -52,11 +52,12 @@ func cap(
 
 func cap(
     _ string: String, _ font: Font, size: CGFloat, color: Color, x: CGFloat, base: CGFloat, tracking: CGFloat = 0,
-    width: CGFloat? = nil, trailing: Bool = false, lsb: CGFloat = 0, centered: Bool = false
+    width: CGFloat? = nil, trailing: Bool = false, lsb: CGFloat = 0, centered: Bool = false, display: Bool = false
 ) -> some View {
     cap(
         Text(string).font(font).tracking(tracking).foregroundColor(color),
-        size: size, x: x, base: base, width: width, trailing: trailing, lsb: lsb, centered: centered, words: string)
+        size: size, x: x, base: base, width: width, trailing: trailing, lsb: lsb, centered: centered, words: string,
+        display: display)
 }
 
 /// Small caps label, the engraving on the instrument.

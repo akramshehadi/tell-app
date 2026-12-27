@@ -7,8 +7,6 @@ struct Figure {
     var unit = ""
     /// Small words before the value, as in `under 0.1%`.
     var prefix = ""
-    /// What the label says when the long one does not fit its cell.
-    var shortLabel: String?
     let column: Int
     let span: Int
 }
@@ -38,9 +36,7 @@ struct FigureTable: View {
                 let figure = figures[index]
                 let x = grid.x(figure.column)
                 if index > 0 { rect(x - Grid.gutter / 2, y + 2, 1, height - 2, theme.hair) }
-                let cell = grid.w(figure.span) - 8
-                let fits = hnWidth(figure.label.uppercased(), "HelveticaNeue-Medium", 9.5, tracking: 1.6) <= cell
-                label(fits ? figure.label : (figure.shortLabel ?? figure.label), theme, x: x, base: labelBase, size: 9.5)
+                label(figure.label, theme, x: x, base: labelBase, size: 9.5)
                 cap(
                     Text("\(Text(figure.prefix.isEmpty ? "" : figure.prefix + " ").font(HN.n("Medium", small)).foregroundColor(theme.mute))\(Text(figure.value).font(HN.n("Bold", numeral)).foregroundColor(theme.ink))\(Text(figure.unit).font(HN.n("Medium", small)).foregroundColor(theme.mute))")
                         .tracking(-1.2 * numeral / 42),

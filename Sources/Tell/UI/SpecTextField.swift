@@ -5,20 +5,24 @@ import TellCore
 /// A single-line monospaced field for one spec. Pasting two lines that both parse fills both fields,
 /// which is why it needs its own field editor: the standard one would flatten the lines first.
 struct SpecTextField: NSViewRepresentable {
+    typealias NSViewType = SpecNSTextField
     @Binding var text: String
     let label: String
     let hint: String
+    /// The width the text has, and whether it is shown as being edited (the snapshots draw a caret without a real edit).
+    let width: CGFloat
+    var editing = false
     let onFocusChange: (Bool) -> Void
     let onReturn: () -> Void
     /// Receives pasted text that spans lines. Returns true when it filled both fields.
     let onPasteLines: (String) -> Bool
 
-    func makeNSView(context: Context) -> NSTextField {
+    func makeNSView(context: Context) -> SpecNSTextField {
         let field = SpecNSTextField()
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = nsMono(14, .medium)
+        field.font = nsMono(Self.size, .medium)
         field.textColor = Self.inkColor
         field.usesSingleLineMode = true
         field.maximumNumberOfLines = 1
@@ -30,9 +34,12 @@ struct SpecTextField: NSViewRepresentable {
         return field
     }
 
-    func updateNSView(_ field: NSTextField, context: Context) {
+    func updateNSView(_ field: SpecNSTextField, context: Context) {
         context.coordinator.parent = self
         if field.stringValue != text { field.stringValue = text }
+        field.forcedEditing = editing
+        // At rest a spec that does not fit is set smaller, down to 10.5 pt, before it ends in an ellipsis.
+        field.restSize = fitMono(text, size: Self.size, avail: width - 2, floor: 10.5, weight: .medium)
         field.setAccessibilityLabel(label)
         field.setAccessibilityHelp(hint)
         field.setAccessibilityRole(.textField)
@@ -40,6 +47,7 @@ struct SpecTextField: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
+    static let size: CGFloat = 14
     static let inkColor = NSColor.dynamic(light: 0x111111, dark: 0xF2F0EA)
 
     final class Coordinator: NSObject, NSTextFieldDelegate {
@@ -64,6 +72,20 @@ struct SpecTextField: NSViewRepresentable {
 final class SpecNSTextField: NSTextField {
     var onFocusChange: ((Bool) -> Void)?
     var onPasteLines: ((String) -> Bool)?
+    /// The size the text has when it is not being edited. Editing always uses the normal size and scrolls.
+    var restSize = SpecTextField.size { didSet { if restSize != oldValue { applyFont() } } }
+    var forcedEditing = false {
+        didSet {
+            guard forcedEditing != oldValue else { return }
+            showsTruncation(!(forcedEditing || editing))
+            applyFont()
+        }
+    }
+    private var editing = false
+
+    private func applyFont() {
+        font = nsMono(editing || forcedEditing ? SpecTextField.size : restSize, .medium)
+    }
 
     override class var cellClass: AnyClass? {
         get { SpecTextFieldCell.self }
@@ -72,9 +94,15 @@ final class SpecNSTextField: NSTextField {
 
     override func becomeFirstResponder() -> Bool {
         // The editor is set up inside super, so it must already find a scrolling single line.
+        editing = true
+        applyFont()
         showsTruncation(false)
         let accepted = super.becomeFirstResponder()
-        if !accepted { showsTruncation(true) }
+        if !accepted {
+            editing = false
+            applyFont()
+            showsTruncation(true)
+        }
         if accepted {
             onFocusChange?(true)
             (currentEditor() as? NSTextView)?.insertionPointColor = NSColor(hex: 0xE03A1E)
@@ -84,7 +112,9 @@ final class SpecNSTextField: NSTextField {
 
     override func textDidEndEditing(_ notification: Notification) {
         super.textDidEndEditing(notification)
-        showsTruncation(true)
+        editing = false
+        applyFont()
+        showsTruncation(!forcedEditing)
     }
 
     /// The field editor draws all it has, so without a clip a long spec spills over what sits around the field.
@@ -112,6 +142,14 @@ private final class SpecTextFieldCell: NSTextFieldCell {
     }()
 
     override func fieldEditor(for controlView: NSView) -> NSTextView? { Self.editor }
+
+    /// The stock cell insets the text by two points at each side. The spec starts on the column and may use all of it.
+    override func drawingRect(forBounds rect: NSRect) -> NSRect {
+        var inner = super.drawingRect(forBounds: rect)
+        inner.origin.x = rect.minX
+        inner.size.width = rect.width
+        return inner
+    }
 }
 
 private final class SpecFieldEditor: NSTextView {

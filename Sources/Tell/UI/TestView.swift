@@ -11,8 +11,8 @@ struct TestView: View {
 
     var body: some View {
         let grid = page.grid
-        let layout = TestLayout(height: page.height)
         let limit = model.screen == .limit
+        let layout = TestLayout(height: page.height, footerLines: footerLines(grid, limit: limit))
         Surface {
             StageBand(model: model, layout: layout)
             letters(grid, layout, limit: limit)
@@ -75,22 +75,22 @@ struct TestView: View {
         let blocked = model.answerBlockedReason
         let enabled = model.canAnswer
         let title = limit ? "Which was \(quicker)?" : "Which was X?"
-        let size = headlineSize(title, grid, answersAt: limit ? 9 : 7)
+        let size = headlineSize(title, grid, answersAt: 7)
         return Surface {
             cap(
                 (limit ? Text(title).foregroundColor(theme.ink) : withX(title, theme)).font(HN.f("Bold", size)).tracking(-2.4 * size / 64),
                 size: size, x: grid.x(1), base: layout.questionBase, lsb: bearing("W", "HelveticaNeue-Bold", size))
             .accessibilityAddTraits(.isHeader)
             .accessibilityLabel(title)
+            // The two tests share the answer pair's columns and width, so moving from one to the other moves nothing.
             if limit {
-                answer("a", "A", "\u{2190}", grid.x(9), grid.w(2), layout, enabled, "Chooses A as the \(quicker) one.", blocked, "A was \(quicker)")
-                answer("b", "B", "\u{2192}", grid.x(11), grid.w(2), layout, enabled, "Chooses B as the \(quicker) one.", blocked, "B was \(quicker)")
-                reason(blocked, x: grid.x(9), layout)
+                answer("a", "A", "\u{2190}", grid.x(7), grid.w(3), layout, enabled, "Chooses A as the \(quicker) one.", blocked, "A was \(quicker)")
+                answer("b", "B", "\u{2192}", grid.x(10), grid.w(3), layout, enabled, "Chooses B as the \(quicker) one.", blocked, "B was \(quicker)")
             } else {
                 answer("a", "X is A", "\u{2190}", grid.x(7), grid.w(3), layout, enabled, "Says X was A.", blocked, "Left arrow")
                 answer("b", "X is B", "\u{2192}", grid.x(10), grid.w(3), layout, enabled, "Says X was B.", blocked, "Right arrow")
-                reason(blocked, x: grid.x(7), layout)
             }
+            reason(blocked, x: grid.x(7), layout)
         }
     }
 
@@ -133,12 +133,16 @@ struct TestView: View {
                 .accessibilityAddTraits(.isHeader)
             cap(
                 "Answers so far are discarded.", mono(12), size: 12, color: theme.ink, x: grid.x(1), base: layout.captionBase)
+            let escape = "\u{238B}"
+            let pair = min(
+                AnswerControl.fittedSize("End test", arrow: "E", w: grid.w(3)),
+                AnswerControl.fittedSize("Keep going", arrow: escape, w: grid.w(3)))
             AnswerControl(
                 id: "end", text: "End test", arrow: "E", x: grid.x(7), y: layout.answersY, w: grid.w(3), enabled: true,
-                hint: "Discards the answers so far and returns to the Bench.", focus: $focus, action: model.endTest)
+                hint: "Discards the answers so far and returns to the Bench.", textSize: pair, focus: $focus, action: model.endTest)
             AnswerControl(
-                id: "keep", text: "Keep going", arrow: "\u{238B}", x: grid.x(10), y: layout.answersY, w: grid.w(3), enabled: true,
-                hint: "Returns to the test.", focus: $focus, action: model.keepGoing)
+                id: "keep", text: "Keep going", arrow: escape, x: grid.x(10), y: layout.answersY, w: grid.w(3), enabled: true,
+                hint: "Returns to the test.", textSize: pair, focus: $focus, action: model.keepGoing)
             cap("Press E", mono(10.5), size: 10.5, color: theme.mute, x: grid.x(7), base: layout.captionBase)
             cap("Escape or Return", mono(10.5), size: 10.5, color: theme.mute, x: grid.x(10), base: layout.captionBase)
         }
@@ -147,28 +151,46 @@ struct TestView: View {
 
     // MARK: Footer
 
+    private static let footerTracking: CGFloat = 1.6
+    private static let ends = "  \u{00B7}  Esc ends the test"
+
+    /// The room the note has on the right of the footer, with the widest the round count on the left can be.
+    private func footerAvail(_ grid: Grid, round: String) -> CGFloat {
+        let leftWidth = hnWidth(round.uppercased(), "HelveticaNeue-Bold", 10.5, tracking: Self.footerTracking)
+            + hnWidth(Self.ends.uppercased(), "HelveticaNeue-Medium", 10.5, tracking: Self.footerTracking)
+        return grid.right - grid.x(1) - leftWidth - 24
+    }
+
+    /// The Limit note stays whole and legible: where one line would set it below 9.5 pt, it takes two. Decided on the
+    /// widest round count, so the layout does not move as the rounds go by.
+    private func footerLines(_ grid: Grid, limit: Bool) -> Int {
+        guard limit else { return 1 }
+        let widest = "Round \(LimitSession.maxTrials)  \u{00B7}  Turn \(LimitSession.maxReversals) of \(LimitSession.maxReversals)"
+        let avail = footerAvail(grid, round: widest)
+        return textWidth(LimitText.turnNote, nsMono(9.5)) <= avail ? 1 : 2
+    }
+
     private func footer(_ grid: Grid, _ layout: TestLayout, limit: Bool) -> some View {
-        let tracking: CGFloat = 1.6
         let rounds = model.tell?.rounds ?? model.draft.rounds
         let round = limit ? "Round \(limitAnswered + 1)  \u{00B7}  Turn \(model.limit?.reversals ?? 0) of \(LimitSession.maxReversals)"
             : "Round \(min((model.tell?.currentIndex ?? 0) + 1, rounds)) of \(rounds)"
-        let ends = "  \u{00B7}  Esc ends the test"
-        let right = limit
-            ? "A turn is a switch between right and wrong. The test ends after \(LimitSession.maxReversals)."
-            : "Nothing is marked right or wrong until the end."
+        let tracking = Self.footerTracking, ends = Self.ends
+        let twoLines = footerLines(grid, limit: limit) == 2
+        let right = limit ? LimitText.turnNote : "Nothing is marked right or wrong until the end."
         // The sentence on the right survives a narrow window by setting smaller, never by being dropped.
-        let leftWidth = hnWidth(round.uppercased(), "HelveticaNeue-Bold", 10.5, tracking: tracking)
-            + hnWidth(ends.uppercased(), "HelveticaNeue-Medium", 10.5, tracking: tracking)
-        let avail = grid.right - grid.x(1) - leftWidth - 24
-        let size = fitMono(right, size: 10.5, avail: avail, floor: 8.5)
+        let avail = footerAvail(grid, round: round)
+        let rightLines = twoLines ? LimitText.turnNoteLines : [right]
+        let size = rightLines.map { fitMono($0, size: 10.5, avail: avail, floor: 8.5) }.min() ?? 10.5
         return Surface {
             cap(
                 Text(round.uppercased()).font(HN.f("Bold", 10.5)).tracking(tracking).foregroundColor(theme.ink)
                     + Text(ends.uppercased()).font(HN.f("Medium", 10.5)).tracking(tracking).foregroundColor(theme.mute),
                 size: 10.5, x: grid.x(1), base: layout.footerBase)
-            cap(
-                right, mono(size), size: size, color: theme.mute, x: grid.right - avail, base: layout.footerBase, width: avail,
-                trailing: true)
+            ForEach(rightLines.indices, id: \.self) { index in
+                cap(
+                    rightLines[index], mono(size), size: size, color: theme.mute, x: grid.right - avail,
+                    base: layout.footerBase + CGFloat(index) * TestLayout.footerLineStep, width: avail, trailing: true)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(round). Escape ends the test. \(right)")

@@ -14,6 +14,8 @@ struct TestLayout {
     let strokesHeight: CGFloat
     let footerBase: CGFloat
 
+    static let footerLineStep: CGFloat = 13
+
     var stageBottom: CGFloat { stageY + stageHeight }
     var letterBase: CGFloat { lettersTop + (lettersHeight + letterSize * 0.714) / 2 }
     var labelBase: CGFloat { keycapY + 16 }
@@ -22,7 +24,8 @@ struct TestLayout {
     /// The line for a play that did not count, between the stage ruler and the play letters.
     var noticeBase: CGFloat { lettersTop - 14 }
 
-    init(height h: CGFloat) {
+    /// A footer note that needs a second line asks for it here, and the stage gives up that much height.
+    init(height h: CGFloat, footerLines: Int = 1) {
         let c = max(-0.2, min(1, (h - 540) / 200))
         let extra = max(0, h - 740)
         func v(_ compact: CGFloat, _ design: CGFloat) -> CGFloat { lerp(compact, design, c) }
@@ -36,7 +39,7 @@ struct TestLayout {
         let strokesGap = v(24, 34)
         strokesHeight = v(20, 28)
         let footerGap = v(22, 28)
-        let below = gap + lettersHeight + answersOffset + 86 + strokesGap + strokesHeight + footerGap
+        let below = gap + lettersHeight + answersOffset + 86 + strokesGap + strokesHeight + footerGap + CGFloat(footerLines - 1) * Self.footerLineStep
         // A tall window gives its spare height to the stage, until only about 40 pt of paper beyond the 24 pt margin
         // remain under the footer. Height never changes the slide's travel, which depends on the width alone.
         let lettersGain = min(extra * 0.2, 24)

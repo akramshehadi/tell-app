@@ -45,6 +45,8 @@ final class AppModel {
     private(set) var played: Set<Stimulus> = []
     var notice: String?
     var banner: String?
+    /// The result on screen is in the logbook on disk. False while a save has failed, so the header never claims it.
+    private(set) var resultKept = false
     /// Bumped to restart the reveal.
     var revealToken = 0
     /// Bumped when the person asks to skip the reveal.
@@ -285,16 +287,16 @@ final class AppModel {
         switch screen {
         case .tell:
             guard let tell, !tell.isFinished else { return nil }
-            return played.contains(.x) ? nil : (waiting([.x]) ?? "Play X first")
+            return played.contains(.x) ? nil : (waiting([.x]) ?? "Play X first.")
         case .limit:
             guard limit?.current != nil else { return nil }
             let missing = [Stimulus.a, .b].filter { !played.contains($0) }
             if let wait = waiting(missing) { return wait }
             switch (played.contains(.a), played.contains(.b)) {
             case (true, true): return nil
-            case (false, false): return "Play both first"
-            case (false, true): return "Play A first"
-            case (true, false): return "Play B first"
+            case (false, false): return "Play both first."
+            case (false, true): return "Play A first."
+            case (true, false): return "Play B first."
             }
         default:
             return nil
@@ -395,7 +397,7 @@ final class AppModel {
 
     private func conclude(_ entry: LogEntry, screen result: Screen) {
         logbook.add(entry)
-        persistLogbook()
+        resultKept = persistLogbook()
         lastEntry = entry
         selectedEntryID = entry.id
         screen = result
@@ -403,12 +405,15 @@ final class AppModel {
         revealToken += 1
     }
 
-    func persistLogbook() {
+    @discardableResult
+    func persistLogbook() -> Bool {
         do {
             try logbook.save(to: AppPaths.logbookURL)
             if banner == Self.saveFailedBanner { banner = nil }
+            return true
         } catch {
             banner = Self.saveFailedBanner
+            return false
         }
     }
 
@@ -416,7 +421,7 @@ final class AppModel {
 
     func retrySave() {
         guard canRetrySave else { return }
-        persistLogbook()
+        if persistLogbook() && screen.isResult { resultKept = true }
     }
 
     // MARK: Result actions
@@ -542,6 +547,7 @@ final class AppModel {
         logbook: Logbook? = nil, selected: UUID? = nil, opened: LogEntry? = nil
     ) {
         isPosed = true
+        resultKept = screen.isResult
         if let logbook { self.logbook = logbook }
         if let selected { selectedEntryID = selected }
         self.screen = screen

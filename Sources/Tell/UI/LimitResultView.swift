@@ -26,7 +26,7 @@ struct LimitResultView: View {
     var body: some View {
         let summary = LimitText.summary(result, reference: reference)
         let fit = LimitLayout.fittingSize(summary.headline, width: page.grid.content)
-        let layout = LimitLayout(page: page, headlineFit: fit, hasStopped: summary.stopped != nil)
+        let layout = LimitLayout(page: page, headlineFit: fit, summary: summary)
         TimelineView(.animation(paused: finished || frozenPhase != nil)) { context in
             let phase = frozenPhase ?? (finished ? .infinity : context.date.timeIntervalSince(start))
             let progress = ease(CGFloat(phase), 0, Self.drawDuration)

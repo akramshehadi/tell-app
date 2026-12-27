@@ -20,7 +20,7 @@ struct RevealClock {
 }
 
 /// Every y of the reveal, from the top down to a row of actions pinned to the bottom of the page.
-/// The headline takes one of a few sizes by window width; the gaps between the blocks then take whatever height is
+/// The headline takes one of a few sizes by window width, never under the Logbook title's while the width allows; the gaps between the blocks then take whatever height is
 /// left, the plate's rows most of all, so a short window squeezes the plate first and a tall one gives it the surplus.
 struct RevealLayout {
     let headlineSize: CGFloat
@@ -53,7 +53,9 @@ struct RevealLayout {
         let actionsHeight = foot == nil ? lerp(40, 48, room) : 0
         let bottom = foot ?? lerp(34, 46, room)
         let actionsY = h - bottom - actionsHeight
-        let steps: [CGFloat] = page.width >= 1500 ? [132, 104, 56, 48, 40] : page.width >= 1000 ? [104, 56, 48, 40] : [56, 48, 40]
+        let steps: [CGFloat] = page.width >= 1500
+            ? [132, 104, DisplayLine.titleSize, DisplayLine.floorSize]
+            : page.width >= 1000 ? [104, DisplayLine.titleSize, DisplayLine.floorSize] : [DisplayLine.titleSize, DisplayLine.floorSize]
         func make(_ size: CGFloat, _ t: CGFloat, _ extra: CGFloat) -> RevealLayout {
             RevealLayout(
                 size: size, hasNote: hasNote, t: t, extra: extra, actionsY: actionsY, actionsHeight: actionsHeight)
@@ -67,7 +69,7 @@ struct RevealLayout {
             self = make(size, t, max(0, actionsY - most.stackBottom))
             return
         }
-        self = make(40, 0, 0)
+        self = make(DisplayLine.floorSize, 0, 0)
     }
 
     /// Where the strokes end plus the gap to the actions: the whole stack, which the solver fits to the actions' y.
@@ -75,9 +77,9 @@ struct RevealLayout {
 
     private init(size: CGFloat, hasNote: Bool, t: CGFloat, extra: CGFloat, actionsY: CGFloat, actionsHeight: CGFloat) {
         headlineSize = size
-        headlineBase = lerp(66, 72, t) + size * 0.714
-        noteSize = lerp(14, 18, t)
-        noteBase = headlineBase + size * 0.21 + lerp(14, 22, t)
+        headlineBase = DisplayLine.base(size: size)
+        noteSize = DisplayLine.subtitleSize(t)
+        noteBase = DisplayLine.subtitleBase(headlineBase: headlineBase, size: size, t)
         tableY = (hasNote ? noteBase + lerp(20, 30, t) : headlineBase + size * 0.21 + lerp(22, 36, t))
         tableHeight = lerp(70, 82, t)
         plateLabelBase = tableY + tableHeight + lerp(26, 38, t) + extra * 0.05

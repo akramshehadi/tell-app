@@ -82,8 +82,8 @@ struct BenchPlot: View {
         .accessibilityLabel(description)
     }
 
-    /// "Furthest apart" goes in the nearest open ground to the bracket: clear of both curves, the 1.0 and 0 lines, the
-    /// bracket's own drop line and the axis labels, so it never needs a ground of its own knocked out of the chart.
+    /// "Furthest apart" goes beside the bracket on free ground: its paper backing hides the gridlines under it and
+    /// never reaches a curve, the bracket's drop line or an axis label.
     private func gapLabel(
         _ gap: Gap, _ a: MotionSpec, _ b: MotionSpec, X: (Double) -> CGFloat, Y: (Double) -> CGFloat
     ) -> some View {
@@ -96,7 +96,6 @@ struct BenchPlot: View {
             CGRect(x: grid.margin, y: Y(1) - 18, width: 30, height: 24),
         ]
         if scale.pMin < 0 { obstacles.append(CGRect(x: grid.right - 40, y: Y(0) - 18, width: 40, height: 24)) }
-        let lines = [Y(1)] + (scale.pMin < 0 ? [Y(0)] : [])
         let plot = CGRect(x: grid.margin, y: layout.plotTop, width: grid.content, height: layout.plotBottom - layout.plotTop)
         let curves = [a, b].map { spec in
             (0...ChartScale.samples).map { step -> CGPoint in
@@ -105,9 +104,12 @@ struct BenchPlot: View {
             }
         }
         let placed = GapLabelPlacer.place(
-            words: words, plot: plot, curves: curves, obstacles: obstacles, lines: lines, target: CGPoint(x: gx, y: (ya + yb) / 2))
-        return cap(words, HN.n("Bold", placed.size), size: placed.size, color: theme.accent, x: placed.origin.x, base: placed.base)
-            .accessibilityHidden(true)
+            words: words, plot: plot, curves: curves, obstacles: obstacles, bracket: (gx, min(ya, yb), max(ya, yb)))
+        return Surface {
+            rect(placed.backing.minX, placed.backing.minY, placed.backing.width, placed.backing.height, theme.bg)
+            cap(words, HN.n("Bold", placed.size), size: placed.size, color: theme.accent, x: placed.origin.x, base: placed.base)
+        }
+        .accessibilityHidden(true)
     }
 
     private func legend(_ grid: Grid) -> some View {
@@ -171,17 +173,28 @@ struct BenchPlot: View {
     }
 }
 
-/// Finds where a label can sit on the chart without touching a curve: the free spot nearest the bracket, found on a
-/// coarse occupancy grid of everything the label must stay off.
+/// Finds where the "Furthest apart" label can sit on the chart. It stands on a paper-coloured backing, so a gridline
+/// never runs through it, but the backing must never cover a curve: a place where it would is not free. The places
+/// are tried in order, beside the bracket on the right, on the left, above it to the right and below it to the right,
+/// and then anywhere free, nearest the bracket first.
 enum GapLabelPlacer {
     private static let cell: CGFloat = 4
-    /// Cells of clearance around a curve, a line or an obstacle.
+    /// Cells of clearance around a curve or an obstacle.
     private static let clearance = 1
+    /// How far the backing reaches past the text, and how far the text stands from the bracket.
+    static let padding = CGSize(width: 4, height: 3)
+    private static let reach: CGFloat = 12
 
-    struct Placement { let origin: CGPoint; let base: CGFloat; let size: CGFloat }
+    struct Placement {
+        let origin: CGPoint
+        let base: CGFloat
+        let size: CGFloat
+        /// The text's box with its padding: the paper to draw under it.
+        let backing: CGRect
+    }
 
     static func place(
-        words: String, plot: CGRect, curves: [[CGPoint]], obstacles: [CGRect], lines: [CGFloat], target: CGPoint
+        words: String, plot: CGRect, curves: [[CGPoint]], obstacles: [CGRect], bracket: (x: CGFloat, top: CGFloat, bottom: CGFloat)
     ) -> Placement {
         let columns = Int(plot.width / cell) + 1, rows = Int(plot.height / cell) + 1
         var taken = [Bool](repeating: false, count: columns * rows)
@@ -205,10 +218,6 @@ enum GapLabelPlacer {
                 }
             }
         }
-        for line in lines {
-            var x = plot.minX
-            while x <= plot.maxX { mark(CGPoint(x: x, y: line)); x += cell }
-        }
         for rect in obstacles {
             var y = rect.minY
             while y <= rect.maxY {
@@ -217,40 +226,55 @@ enum GapLabelPlacer {
                 y += cell
             }
         }
-        func free(_ box: CGRect) -> Bool {
-            guard plot.insetBy(dx: 2, dy: 2).contains(box) else { return false }
-            let c0 = Int((box.minX - plot.minX) / cell), c1 = Int((box.maxX - plot.minX) / cell)
-            let r0 = Int((box.minY - plot.minY) / cell), r1 = Int((box.maxY - plot.minY) / cell)
+        func free(_ backing: CGRect) -> Bool {
+            guard plot.insetBy(dx: 2, dy: 2).contains(backing) else { return false }
+            let c0 = Int((backing.minX - plot.minX) / cell), c1 = Int((backing.maxX - plot.minX) / cell)
+            let r0 = Int((backing.minY - plot.minY) / cell), r1 = Int((backing.maxY - plot.minY) / cell)
             for r in r0...r1 {
                 for c in c0...c1 where taken[r * columns + c] { return false }
             }
             return true
         }
-        var best: (cost: CGFloat, box: CGRect, size: CGFloat)?
+        func backing(of box: CGRect) -> CGRect { box.insetBy(dx: -padding.width, dy: -padding.height) }
+
+        let middle = (bracket.top + bracket.bottom) / 2
         for size in [13.0, 12.0, 11.0] as [CGFloat] {
             let width = textWidth(words, NSFont(name: "HelveticaNeue-Bold", size: size) ?? .boldSystemFont(ofSize: size))
-            let capHeight = size * 0.714, descent = size * 0.25
+            let height = size * 0.714 + size * 0.25
+            func box(x: CGFloat, y: CGFloat) -> CGRect { CGRect(x: x, y: y, width: width, height: height) }
+            let ordered = [
+                box(x: bracket.x + reach, y: middle - height / 2),
+                box(x: bracket.x - reach - width, y: middle - height / 2),
+                box(x: bracket.x + reach, y: bracket.top - reach / 2 - height),
+                box(x: bracket.x + reach, y: bracket.bottom + reach / 2),
+            ]
+            if let hit = ordered.first(where: { free(backing(of: $0)) }) {
+                return placement(hit, size: size, backing: backing(of: hit))
+            }
+            var best: (cost: CGFloat, box: CGRect)?
             var y = plot.minY + 4
-            while y + capHeight + descent <= plot.maxY - 2 {
+            while y + height <= plot.maxY - 2 {
                 var x = plot.minX + 2
                 while x + width <= plot.maxX - 2 {
-                    let box = CGRect(x: x, y: y, width: width, height: capHeight + descent)
-                    if free(box) {
-                        let cost = abs(box.midX - target.x) + abs(box.midY - target.y) * 1.5
-                        if best == nil || cost < best!.cost { best = (cost, box, size) }
+                    let candidate = box(x: x, y: y)
+                    if free(backing(of: candidate)) {
+                        let cost = abs(candidate.midX - bracket.x) + abs(candidate.midY - middle) * 1.5
+                        if best == nil || cost < best!.cost { best = (cost, candidate) }
                     }
                     x += 6
                 }
                 y += 4
             }
-            if best != nil { break }
+            if let best { return placement(best.box, size: size, backing: backing(of: best.box)) }
         }
-        guard let best else {
-            // Nowhere is clear: above the plot's top edge, where nothing is ever drawn.
-            let size: CGFloat = 11
-            return Placement(origin: CGPoint(x: plot.minX, y: plot.minY - 6), base: plot.minY - 6, size: size)
-        }
-        return Placement(
-            origin: best.box.origin, base: best.box.minY + best.size * 0.714, size: best.size)
+        // Nowhere is clear: above the plot's top edge, where nothing is ever drawn.
+        let size: CGFloat = 11
+        let origin = CGPoint(x: plot.minX, y: plot.minY - 6 - size * 0.714)
+        let box = CGRect(x: origin.x, y: origin.y, width: textWidth(words, NSFont(name: "HelveticaNeue-Bold", size: size) ?? .boldSystemFont(ofSize: size)), height: size)
+        return placement(box, size: size, backing: .zero)
+    }
+
+    private static func placement(_ box: CGRect, size: CGFloat, backing: CGRect) -> Placement {
+        Placement(origin: box.origin, base: box.minY + size * 0.714, size: size, backing: backing)
     }
 }

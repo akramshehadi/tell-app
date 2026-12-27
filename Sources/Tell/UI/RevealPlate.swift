@@ -28,10 +28,12 @@ struct RevealPlate: View {
     var body: some View {
         let grid = page.grid
         let travelled = min(max(phase - RevealClock.stillness, 0), plate.window)
-        let rows: [(MotionSpec, PlateGeometry.Track, CGFloat, Color)] = [
-            (a, plate.a, layout.aY, theme.amber), (b, plate.b, layout.bY, theme.blue),
-        ]
         let reveal = ease(phase, clock.gapAt, clock.gapAt + 0.05)
+        // The dashed square is its own mark: once it appears, the exposure it would sit on gives way to it.
+        let shown = reveal > 0 ? plate.gapMark : nil
+        let rows: [(MotionSpec, PlateGeometry.Track, CGFloat, Color, Double?)] = [
+            (a, plate.a, layout.aY, theme.amber, shown?.aOffset), (b, plate.b, layout.bY, theme.blue, shown?.bOffset),
+        ]
         let growth = ease(phase, clock.gapAt, clock.gapAt + RevealClock.bracketDuration)
         Surface {
             // The interval belongs to the label, so it is set under it; Start and End keep the label's own line, clear of it.
@@ -43,8 +45,8 @@ struct RevealPlate: View {
             label("End", theme, x: axis.x1 - 40, base: layout.plateLabelBase - 12, size: 9, width: 80, centered: true)
             canvas { context, _ in
                 drawRails(context)
-                for (spec, track, y, colour) in rows { drawRow(context, spec, track, y, colour, travelled) }
-                if let mark = plate.gapMark, reveal > 0 { drawGap(context, mark, growth: growth) }
+                for (spec, track, y, colour, mark) in rows { drawRow(context, spec, track, y, colour, travelled, avoiding: mark) }
+                if let mark = shown { drawGap(context, mark, growth: growth) }
                 drawTravelScale(context)
             }
             letter("A", y: layout.aY, color: theme.amber)
@@ -73,14 +75,14 @@ struct RevealPlate: View {
 
     private func drawRow(
         _ context: GraphicsContext, _ spec: MotionSpec, _ track: PlateGeometry.Track, _ y: CGFloat, _ colour: Color,
-        _ travelled: Double
+        _ travelled: Double, avoiding mark: Double?
     ) {
         // Exposures that would only overprint the last one are left out, so a settling motion is not a solid bar.
-        let drawn = track.drawn
+        let drawn = track.drawn(avoiding: mark)
         let last = drawn.count - 1
         for (position, index) in drawn.enumerated() where track.times[index] <= travelled + 1e-9 {
             let path = box(axis.x(track.offsets[index]), y)
-            if position == last {
+            if index == track.offsets.count - 1 {
                 context.fill(path, with: .color(colour))
             } else {
                 let strength = 0.28 + (0.62 - 0.28) * Double(position) / Double(max(last - 1, 1))

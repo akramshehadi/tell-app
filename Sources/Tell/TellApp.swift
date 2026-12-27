@@ -45,7 +45,7 @@ struct TellApp: App {
     var body: some Scene {
         Window("Tell", id: "main") {
             ContentView(model: model)
-                .frame(minWidth: 860, minHeight: 580)
+                .frame(minWidth: 860, minHeight: 640)
                 .background(WindowFrameKeeper(model: model))
                 .task {
                     await SelfTest.runIfRequested(model)

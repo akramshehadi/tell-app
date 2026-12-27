@@ -18,6 +18,11 @@ public struct LimitSummary: Equatable, Sendable {
     public let thresholdUnit: String
     /// Duration only, and only for a measured threshold.
     public let millisecondsCell: String?
+    /// The third figure of the result table. A duration test says what the change came to in time and a bounce test on
+    /// a spring the damping it came to, the same figure the sentence above gives; anything else says the percentage.
+    public internal(set) var changeLabel = "Threshold"
+    public internal(set) var changeValue = ""
+    public internal(set) var changeUnit = ""
     /// The value at the right end of the threshold line on the staircase.
     public let thresholdLabel: String
     /// The smallest change the run presented, for the fourth figure: `6.0%`, split as `6.0` and `%`. An en dash when the steps were not kept.
@@ -29,8 +34,20 @@ public struct LimitSummary: Equatable, Sendable {
 public enum LimitText {
     public static let floorPercent = 0.5
 
+    /// What the Bench and the running test both say under the ticks: what a turn is and when the test ends.
+    public static var turnNote: String { turnNoteLines.joined(separator: " ") }
+
+    /// The same note as its two sentences, for a place too narrow to hold it on one line.
+    public static var turnNoteLines: [String] {
+        [
+            "A turn is a switch between right and wrong.",
+            "The test ends after \(LimitSession.maxReversals) turns, or \(LimitSession.maxTrials) rounds.",
+        ]
+    }
+
     public static func summary(_ result: LimitResult, reference: MotionSpec) -> LimitSummary {
         var summary = outcome(result, reference: reference)
+        (summary.changeLabel, summary.changeValue, summary.changeUnit) = changeFigure(result, reference: reference, summary: summary)
         if let smallest = result.deltas.filter({ $0 > 0 }).min() {
             let text = percentText(smallest)
             summary.smallestTriedCell = text
@@ -38,6 +55,30 @@ public enum LimitText {
             summary.smallestTriedUnit = "%"
         }
         return summary
+    }
+
+    private static func changeFigure(
+        _ result: LimitResult, reference: MotionSpec, summary: LimitSummary
+    ) -> (label: String, value: String, unit: String) {
+        let percent = ("Threshold", summary.thresholdValue, summary.thresholdUnit)
+        switch (result.dimension, reference) {
+        case (.duration, _):
+            let milliseconds = reference.settlingDuration * 1000
+            switch summary.outcome {
+            case .ceiling: return ("In time", "None", "")
+            case .floor:
+                let least = Format.fixed(milliseconds * floorPercent / 100, 0)
+                return ("In time", "<" + (least == "0" ? "1" : least), " ms")
+            case .measured: return ("In time", Format.fixed(result.threshold * milliseconds, 0), " ms")
+            }
+        case let (.bounce, .spring(_, ratio)):
+            switch summary.outcome {
+            case .ceiling: return ("Damping", "None", "")
+            case .floor: return percent
+            case .measured: return ("Damping", Format.fixed(max(ratio - result.threshold, 0), 2), "")
+            }
+        case (.bounce, _): return percent
+        }
     }
 
     private static func outcome(_ result: LimitResult, reference: MotionSpec) -> LimitSummary {

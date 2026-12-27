@@ -21,16 +21,18 @@ struct LimitContent: View {
         Surface {
             cap(
                 line.font(HN.f("Bold", size)).tracking(LimitLayout.tracking(for: size)), size: size, x: grid.x(1),
-                base: layout.headlineBase, lsb: bearing(String(summary.headline.prefix(1)), LimitLayout.postScript, size))
+                base: layout.headlineBase, lsb: bearing(String(summary.headline.prefix(1)), LimitLayout.postScript, size),
+                words: summary.headline + ".", display: true)
             .accessibilityAddTraits(.isHeader)
             .accessibilityLabel(summary.headline + ".")
-            cap(
-                summary.detail, HN.n("Medium", detailSize(grid)), size: detailSize(grid), color: theme.ink, x: grid.x(1),
-                base: layout.detailBase, tracking: -0.1, width: grid.content)
+            ForEach(layout.detailLines.indices, id: \.self) { index in
+                DisplayLine.subtitle(
+                    layout.detailLines[index], theme: theme, size: layout.detailSize, x: grid.x(1),
+                    base: layout.detailBase + CGFloat(index) * layout.detailStep, width: grid.content)
+            }
             if let stopped = summary.stopped {
-                cap(
-                    stopped, HN.n("Regular", 13), size: 13, color: theme.mute, x: grid.x(1), base: layout.stoppedBase,
-                    width: grid.content)
+                DisplayLine.subtitle(
+                    stopped, theme: theme, size: layout.detailSize, x: grid.x(1), base: layout.stoppedBase, width: grid.content, secondary: true)
             }
             FigureTable(
                 figures: figures, y: layout.tableY, height: layout.tableHeight,
@@ -40,19 +42,12 @@ struct LimitContent: View {
         }
     }
 
-    /// The sentence is one line; a narrow window sets it smaller rather than past the margin.
-    private func detailSize(_ grid: Grid) -> CGFloat {
-        let wide = hnWidth(summary.detail, "HelveticaNeue-Medium", 15, tracking: -0.1)
-        return wide > grid.content ? max(12, (15 * grid.content / wide * 2).rounded(.down) / 2) : 15
-    }
-
     /// Four cells of three columns whatever the outcome, so the dividers fall where the four actions' dividers do.
-    /// The milliseconds a duration change comes to are in the sentence above the table.
     private var figures: [Figure] {
         [
             Figure(label: "Rounds", value: "\(result.trials)", column: 1, span: 3),
             Figure(label: "Turns", value: "\(result.reversals)", column: 4, span: 3),
-            Figure(label: "Threshold", value: summary.thresholdValue, unit: summary.thresholdUnit, column: 7, span: 3),
+            Figure(label: summary.changeLabel, value: summary.changeValue, unit: summary.changeUnit, column: 7, span: 3),
             Figure(
                 label: "Smallest tried", value: summary.smallestTriedValue, unit: summary.smallestTriedUnit, column: 10, span: 3),
         ]
