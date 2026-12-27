@@ -239,6 +239,8 @@ Three more things were taken out of the history in the same rewrite, because a p
 
 Commit ids cited in the documents and in one commit message were rewritten to the new ids by the same script, so they still resolve. The script is `scratch/scrub.py`, run by `scratch/publish_rewrite.sh`. I ran it on a throwaway clone first and checked the result before touching the real repository: 25 commits, one identity, the same dates and subjects, and no commit whose files or header hold the private address, the home folder path or the configuration notes. The source tree did not change, so the clean-checkout build of D27 still stands for it. The history from before the rewrite is kept in the local ref `refs/backup/pre-publish`. It must never be pushed.
 
+**Outcome, measured on 2026-12-26.** The remote was empty before the push. `git push -u origin main` exited 0. `git ls-remote origin` then showed `refs/heads/main` at 6b5a319, the same id as local `main`, and no other ref. A fresh clone from GitHub into `scratch/remote1` held 26 commits and 273 files, one author and committer address, and no `video/`, `scratch/`, `build/` or corpus file. From that clone the Release build succeeded with no warnings and the 257 tests passed. No force push was needed.
+
 ## D26. Round 6: the stop condition is met, and what I still changed
 
 Two new reviewers read the 90 screenshots of `scratch/snap19`. Neither had seen the app before.
