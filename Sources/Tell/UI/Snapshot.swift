@@ -59,7 +59,7 @@ enum Snapshot {
                 ContentView(model: model)
                     .environment(\.frozenPhase, shot.phase)
                     .environment(\.forcedFocus, shot.focus)
-                    .overlay(alignment: .top) { FakeTitleBar(title: title(model), theme: theme, width: shot.size.width) }
+                    .overlay(alignment: .top) { FakeTitleBar(theme: theme, width: shot.size.width) }
                     .frame(width: shot.size.width, height: shot.size.height))
         }
         let host = NSHostingView(
@@ -94,20 +94,11 @@ enum Snapshot {
     private static func spin(_ seconds: TimeInterval) {
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))
     }
-
-    private static func title(_ model: AppModel) -> String {
-        switch model.screen {
-        case .bench: return "Tell · Bench"
-        case .tell, .limit: return "Tell · Test"
-        case .tellResult, .limitResult: return "Tell · Result"
-        case .logbook: return "Tell · Logbook"
-        }
-    }
 }
 
 /// The real title bar is not part of the content view, so snapshots draw a stand-in to show the 40 pt it takes.
+/// The real window hides its title (`WindowChrome`), so the stand-in shows none either.
 private struct FakeTitleBar: View {
-    let title: String
     let theme: Theme
     let width: CGFloat
 
@@ -121,7 +112,6 @@ private struct FakeTitleBar: View {
                 Spacer()
             }
             .padding(.leading, 16)
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundColor(theme.mute)
         }
         .frame(width: width, height: Page.titleBar)
     }
