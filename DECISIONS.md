@@ -260,3 +260,14 @@ Decided against, with reasons:
 - **"the smallest you can feel" stays** (D21). The longer wording wraps at the smallest window.
 
 The verdict I stand behind: the blind test, the reveal and the plate are the remarkable part and two independent pairs of reviewers said so. Limit is correct and useful but needs Help to be understood. Help, Settings and the Logbook list are plain. The README says this.
+
+## D27. Deliver: real window captures, the built app, and what "launched" means here
+
+The screen stayed locked to the end. Three things follow.
+
+- **Screenshots.** DELIVER asks for screenshots of the real running app. A capture by window id (`screencapture -l`) works on a locked screen, so `screenshots/window/` holds nine captures of the real window, taken while the self-test drove the app. They are dark mode and 1x because that is what the Mac and the display were. I did not change the system appearance to get light captures, since that is a settings change. Light mode and 2x are shown by the snapshot-mode images, and `screenshots/README.md` says plainly which images are captures and which are drawn by the app's snapshot mode.
+- **The snapshot stand-in title bar lost its title** (issue 140). Comparing the two kinds of image showed that the stand-in drew a title the real window never shows.
+- **The built app** is `build/Tell.app`, a Release build from a fresh `git clone` of this repository with the committed `Tell.xcodeproj` and no xcodegen step. Measured on that build: no warnings, 257 tests pass, the snapshot run writes 91 files with no layout problem, the self-test passes 16 checks, and a plain launch with `-TellDataDirectory` shows the Bench with Begin enabled at 0.0% CPU. The binary is not committed. Git ignores `build/`.
+
+"Launched and checked" therefore means launched and driven by the app's own self-test and seen in window captures. It does not mean a person or a pointer clicked through it after the screen locked. The four hand checks in `NEEDS_HUMAN.md` item 7 are still owed.
+

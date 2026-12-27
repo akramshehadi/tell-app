@@ -40,6 +40,8 @@ xcodebuild -project Tell.xcodeproj -scheme Tell -configuration Release -derivedD
 open dd/Build/Products/Release/Tell.app
 ```
 
+The delivered folder also holds a ready build at `build/Tell.app`. It is signed ad hoc, for this Mac. On another Mac, build it there.
+
 Run the tests for the core logic:
 
 ```bash
@@ -67,6 +69,7 @@ Tell keeps two files, `settings.json` and `logbook.json`, in `~/Library/Applicat
 | `design/`, `research/`, `docs/`, `proto/` | Design explorations, research notes, specs and prototypes from the earlier phases. |
 | `screenshots/` | The icon and screenshots of the app. `screenshots/README.md` says how each image was made. |
 | `Tell.xcodeproj`, `project.yml` | The Xcode project and the file it is generated from. |
+| `build/Tell.app` | A Release build, made from a fresh clone of this repository. It is in the delivered folder only. Git ignores `build/`, so a clone has to build its own. |
 
 ## Honest strengths
 
