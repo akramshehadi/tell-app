@@ -38,18 +38,18 @@ final class LimitTextTests: XCTestCase {
         XCTAssertEqual(summary.detail, "A settles in 350 ms. You notice a 38 ms change (11%).")
     }
 
-    func testFloorSaysEveryChangeWasFeltAndGivesTheMilliseconds() {
+    func testFloorSaysYouWereRightAtEverySizeAndGivesTheMilliseconds() {
         let summary = LimitText.summary(result(0.005, floor: true), reference: curve)
         XCTAssertEqual(summary.outcome, .floor)
         XCTAssertEqual(summary.headline, "Below 0.5%")
-        XCTAssertEqual(summary.detail, "You felt every change this test can make. At 350 ms, 0.5% is 2 ms.")
-        XCTAssertEqual(summary.stopped, "Stopped early. You were right eight times in a row at the smallest change Tell can make.")
+        XCTAssertEqual(summary.detail, "You were right at every size this test can make. At 350 ms, 0.5% is 2 ms.")
+        XCTAssertEqual(summary.stopped, "Ended at the floor. You were right eight times in a row at the smallest change Tell can make.")
         XCTAssertNil(summary.millisecondsCell)
     }
 
     func testFloorOnBounceGivesTheDamping() {
         let summary = LimitText.summary(result(0.005, .bounce, floor: true), reference: spring)
-        XCTAssertEqual(summary.detail, "You felt every change this test can make. At damping 0.80, 0.5% is 0.005.")
+        XCTAssertEqual(summary.detail, "You were right at every size this test can make. At damping 0.80, 0.5% is 0.005.")
     }
 
     func testCeilingSaysWhatTheLargestChangeWasAndWhatToDoNext() {
@@ -59,7 +59,7 @@ final class LimitTextTests: XCTestCase {
         XCTAssertEqual(
             summary.detail,
             "Even double the duration went unnoticed. Try a longer animation, or run the blind test on two specs you believe differ.")
-        XCTAssertEqual(summary.stopped, "Stopped early. You were wrong five times in a row at the largest change Tell can make.")
+        XCTAssertEqual(summary.stopped, "Ended at the ceiling. You were wrong five times in a row at the largest change Tell can make.")
         XCTAssertNil(summary.millisecondsCell)
         let bounce = LimitText.summary(result(0.75, .bounce, ceiling: true), reference: spring)
         XCTAssertEqual(bounce.headline, "Not felt at 75%")
@@ -69,6 +69,32 @@ final class LimitTextTests: XCTestCase {
         let full = LimitResult(threshold: 1, dimension: .duration, trials: LimitSession.maxTrials, reversals: 0, hitCeiling: true, hitFloor: false)
         XCTAssertEqual(LimitText.summary(full, reference: curve).stopped, "The last rounds were at the largest change Tell can make.")
         XCTAssertNil(LimitText.summary(result(0.089), reference: curve).stopped)
+    }
+
+    func testSmallestTriedIsTheSmallestChangePresentedFormattedLikeTheThreshold() {
+        func run(_ deltas: [Double], _ threshold: Double, floor: Bool = false, ceiling: Bool = false) -> LimitSummary {
+            let result = LimitResult(
+                threshold: threshold, dimension: .duration, trials: deltas.count, reversals: 4, hitCeiling: ceiling, hitFloor: floor,
+                deltas: deltas)
+            return LimitText.summary(result, reference: curve)
+        }
+        let normal = run([0.4, 0.267, 0.12, 0.06, 0.089, 0.06], 0.089)
+        XCTAssertEqual(normal.smallestTriedCell, "6.0%")
+        XCTAssertEqual(normal.smallestTriedValue, "6.0")
+        XCTAssertEqual(normal.smallestTriedUnit, "%")
+        let floor = run([0.4, 0.1, 0.005, 0.005], 0.005, floor: true)
+        XCTAssertEqual(floor.smallestTriedCell, "0.5%")
+        let ceiling = run([0.4, 0.8, 1.0, 1.0], 1.0, ceiling: true)
+        XCTAssertEqual(ceiling.smallestTriedCell, "40%")
+        let wide = run([0.109, 0.2], 0.109)
+        XCTAssertEqual(wide.smallestTriedValue, "11")
+    }
+
+    func testSmallestTriedIsADashWhenTheStepsWereNotKept() {
+        let summary = LimitText.summary(result(0.089), reference: curve)
+        XCTAssertEqual(summary.smallestTriedCell, "\u{2013}")
+        XCTAssertEqual(summary.smallestTriedValue, "\u{2013}")
+        XCTAssertEqual(summary.smallestTriedUnit, "")
     }
 
     func testBounceHasNoMillisecondsAndNamesTheDampingItCameFrom() {

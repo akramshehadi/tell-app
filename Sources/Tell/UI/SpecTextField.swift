@@ -20,9 +20,8 @@ struct SpecTextField: NSViewRepresentable {
         field.focusRingType = .none
         field.font = nsMono(14, .medium)
         field.textColor = Self.inkColor
-        field.usesSingleLineMode = false
-        field.cell?.wraps = true
-        field.maximumNumberOfLines = 2
+        field.usesSingleLineMode = true
+        field.maximumNumberOfLines = 1
         field.showsTruncation(true)
         field.clipsEditor()
         field.delegate = context.coordinator
@@ -50,7 +49,6 @@ struct SpecTextField: NSViewRepresentable {
         func controlTextDidChange(_ notification: Notification) {
             guard let field = notification.object as? NSTextField else { return }
             if parent.text != field.stringValue { parent.text = field.stringValue }
-            (field as? SpecNSTextField)?.scrollsWhenTooLong()
         }
 
         func controlTextDidEndEditing(_ notification: Notification) { parent.onFocusChange(false) }
@@ -73,10 +71,11 @@ final class SpecNSTextField: NSTextField {
     }
 
     override func becomeFirstResponder() -> Bool {
+        // The editor is set up inside super, so it must already find a scrolling single line.
+        showsTruncation(false)
         let accepted = super.becomeFirstResponder()
+        if !accepted { showsTruncation(true) }
         if accepted {
-            showsTruncation(false)
-            scrollsWhenTooLong()
             onFocusChange?(true)
             (currentEditor() as? NSTextView)?.insertionPointColor = NSColor(hex: 0xE03A1E)
         }
@@ -86,57 +85,20 @@ final class SpecNSTextField: NSTextField {
     override func textDidEndEditing(_ notification: Notification) {
         super.textDidEndEditing(notification)
         showsTruncation(true)
-        isScrolling = false
     }
 
-    private var isScrolling = false
-
-    /// The field editor draws every line it has, so without a clip a long spec spills over what sits around the
-    /// field. The field's own frame, two lines at a narrow width and one at a wide one, is all that shows.
+    /// The field editor draws all it has, so without a clip a long spec spills over what sits around the field.
     func clipsEditor() {
         wantsLayer = true
         layer?.masksToBounds = true
     }
 
-    /// While a spec is edited, one that no longer fits the two lines scrolls along a single line inside the frame,
-    /// which keeps the caret in view; shorter ones wrap again.
-    func scrollsWhenTooLong() {
-        guard currentEditor() != nil else { return }
-        let overflows = Self.lineCount(stringValue, width: bounds.width) > 2
-        guard overflows != isScrolling else { return }
-        isScrolling = overflows
-        lineBreakMode = overflows ? .byClipping : .byWordWrapping
-        cell?.wraps = !overflows
-        cell?.isScrollable = overflows
-    }
-
-    static func lineCount(_ text: String, width: CGFloat) -> Int {
-        let cell = NSTextFieldCell(textCell: text)
-        cell.font = nsMono(14, .medium)
-        cell.wraps = true
-        cell.isScrollable = false
-        cell.lineBreakMode = .byWordWrapping
-        let height = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: 10_000)).height
-        return Int((height / 17).rounded())
-    }
-
-    /// A long spec wraps onto a second line and is never cut in the middle. Only a spec too long even for two
-    /// lines loses its tail at rest; while it is edited every line stays reachable.
+    /// A spec is one line at every size. At rest a long one ends in an ellipsis; while it is edited the line scrolls
+    /// sideways to keep the caret in view. Setting a break mode resets wrapping and scrolling, so both are asked for after it.
     func showsTruncation(_ truncating: Bool) {
-        lineBreakMode = truncating ? .byTruncatingTail : .byWordWrapping
-        // Setting a break mode resets wrapping, so wrapping is asked for after it.
-        cell?.wraps = true
-        cell?.isScrollable = false
-    }
-
-    /// Whether `text` needs a second line at this width, asked of the same cell that draws it.
-    static func needsSecondLine(_ text: String, width: CGFloat) -> Bool {
-        let cell = NSTextFieldCell(textCell: text)
-        cell.font = nsMono(14, .medium)
-        cell.wraps = true
-        cell.isScrollable = false
-        cell.lineBreakMode = .byWordWrapping
-        return cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: 10_000)).height > 24
+        lineBreakMode = truncating ? .byTruncatingTail : .byClipping
+        cell?.wraps = false
+        cell?.isScrollable = !truncating
     }
 
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric) }

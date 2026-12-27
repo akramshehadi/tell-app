@@ -32,7 +32,9 @@ struct LimitContent: View {
                     stopped, HN.n("Regular", 13), size: 13, color: theme.mute, x: grid.x(1), base: layout.stoppedBase,
                     width: grid.content)
             }
-            FigureTable(figures: figures, y: layout.tableY, height: layout.tableHeight)
+            FigureTable(
+                figures: figures, y: layout.tableY, height: layout.tableHeight,
+                numeral: FigureTable.numeralSize(headline: layout.headlineSize))
             StaircasePlot(
                 result: result, summary: summary, layout: layout, progress: progress, threshold: threshold)
         }
@@ -44,18 +46,15 @@ struct LimitContent: View {
         return wide > grid.content ? max(12, (15 * grid.content / wide * 2).rounded(.down) / 2) : 15
     }
 
+    /// Four cells of three columns whatever the outcome, so the dividers fall where the four actions' dividers do.
+    /// The milliseconds a duration change comes to are in the sentence above the table.
     private var figures: [Figure] {
-        // Without a milliseconds cell the three that remain take the width, rather than leave the fourth empty.
-        let wide = summary.millisecondsCell == nil
-        var cells = [
-            Figure(label: "Rounds", value: "\(result.trials)", column: 1, span: wide ? 4 : 3),
-            Figure(label: "Turns", value: "\(result.reversals)", column: wide ? 5 : 4, span: wide ? 4 : 3),
-            Figure(label: "Threshold", value: summary.thresholdValue, unit: summary.thresholdUnit, column: wide ? 9 : 7, span: wide ? 4 : 3),
+        [
+            Figure(label: "Rounds", value: "\(result.trials)", column: 1, span: 3),
+            Figure(label: "Turns", value: "\(result.reversals)", column: 4, span: 3),
+            Figure(label: "Threshold", value: summary.thresholdValue, unit: summary.thresholdUnit, column: 7, span: 3),
+            Figure(
+                label: "Smallest tried", value: summary.smallestTriedValue, unit: summary.smallestTriedUnit, column: 10, span: 3),
         ]
-        if let milliseconds = summary.millisecondsCell {
-            let parts = milliseconds.split(separator: " ", maxSplits: 1).map(String.init)
-            cells.append(Figure(label: "Duration change", value: parts[0], unit: " " + (parts.count > 1 ? parts[1] : ""), column: 10, span: 3))
-        }
-        return cells
     }
 }

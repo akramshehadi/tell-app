@@ -37,7 +37,11 @@ struct TestLayout {
         strokesHeight = v(20, 28)
         let footerGap = v(22, 28)
         let below = gap + lettersHeight + answersOffset + 86 + strokesGap + strokesHeight + footerGap
-        stageHeight = max(80, min(v(120, 200) + min(extra * 0.5, 80), h - 24 - stageY - below))
+        // A tall window gives its spare height to the stage, until only about 40 pt of paper beyond the 24 pt margin
+        // remain under the footer. Height never changes the slide's travel, which depends on the width alone.
+        let lettersGain = min(extra * 0.2, 24)
+        let stageGain = max(min(extra * 0.5, 80), extra - lettersGain - 40)
+        stageHeight = max(80, min(v(120, 200) + stageGain, h - 24 - stageY - below))
         lettersTop = stageY + stageHeight + gap
         keycapY = lettersTop + lettersHeight + 14
         answersY = keycapY + 24 + v(16, 24)

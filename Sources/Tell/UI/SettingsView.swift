@@ -72,7 +72,7 @@ struct SettingsView: View {
         let y = top(3)
         let path = AppPaths.dataDirectory.path
         let avail = Self.width - 2 * margin
-        let line = fitLine(path, size: 11, avail: avail, floor: 10)
+        let line = Self.elided(path, size: 11, avail: avail)
         return Surface {
             label("Data", theme, x: margin, base: y + 28, size: 9.5, color: theme.ink, bold: true)
             cap(line.text, mono(line.size), size: line.size, color: theme.ink, x: margin, base: y + 56)
@@ -86,6 +86,24 @@ struct SettingsView: View {
                 cap("Show in Finder", HN.f("Medium", 12), size: 12, color: theme.ink, x: 0, base: 12)
             }
         }
+    }
+
+    /// The path whole when it fits, else its first two folders and as many of its last ones as fit, with the folders
+    /// in between replaced by an ellipsis, so no folder name is ever cut. A name too long even alone falls back to fitLine.
+    private static func elided(_ path: String, size: CGFloat, avail: CGFloat) -> (text: String, size: CGFloat) {
+        let font = nsMono(size)
+        guard textWidth(path, font) > avail else { return (path, size) }
+        let parts = path.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        guard parts.count > 3 else { return fitLine(path, size: size, avail: avail, floor: 10) }
+        let head = "/" + parts[..<2].joined(separator: "/")
+        var tail = [String]()
+        for part in parts[2...].reversed() {
+            let candidate = head + "/\u{2026}/" + ([part] + tail).joined(separator: "/")
+            if textWidth(candidate, font) > avail { break }
+            tail.insert(part, at: 0)
+        }
+        guard !tail.isEmpty else { return fitLine(path, size: size, avail: avail, floor: 10) }
+        return (head + "/\u{2026}/" + tail.joined(separator: "/"), size)
     }
 
     private func showInFinder() {

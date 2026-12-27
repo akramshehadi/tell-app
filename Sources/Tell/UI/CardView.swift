@@ -92,7 +92,7 @@ struct CardView: View {
                 // Beside the spec, not above it, so nothing sits in the strip of rounds over the line.
                 let indent: CGFloat = columns == 1 ? 20 : 40
                 if columns == 1 {
-                    label(name, theme, x: x + 20, base: y - 22, size: 9)
+                    label(name, theme, x: x, base: y - 22, size: 9)
                 } else {
                     label(name, theme, x: x + 20, base: y, size: 9, color: theme.ink, bold: true)
                 }

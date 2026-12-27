@@ -60,7 +60,13 @@ extension AppModel {
     /// Make It Harder after a clear verdict, Run 24 Rounds after "too close": both are the Cmd-D action.
     var canAdjustDifficulty: Bool { onResult && (canMakeHarder || canRun24) }
 
-    var difficultyTitle: String { canRun24 ? "Run 24 Rounds" : "Make It Harder (Halves the Difference)" }
+    /// Named for the action the result shows, so a "too close" test already at 24 rounds still reads Run 24 Rounds, dimmed.
+    var difficultyTitle: String {
+        if let entry = currentEntry, case let .tell(_, _, _, _, result) = entry.kind, result.verdict == .tooClose {
+            return "Run 24 Rounds"
+        }
+        return "Make It Harder (Halves the Difference)"
+    }
 
     func adjustDifficulty() {
         guard canAdjustDifficulty else { return }

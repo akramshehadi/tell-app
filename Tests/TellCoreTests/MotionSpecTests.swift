@@ -171,6 +171,25 @@ final class MotionSpecTests: XCTestCase {
         XCTAssertFalse(MotionSpec.spring(response: 0.5, dampingRatio: 1).summary.contains("overshoots"))
     }
 
+    func testAPositiveCurveNeverDipsBelowTheStart() {
+        XCTAssertEqual(MotionSpec.bezier(x1: 0.4, y1: 0, x2: 0.2, y2: 1, duration: 0.3).peakUndershoot, 0, accuracy: 1e-12)
+        XCTAssertEqual(MotionSpec.linear(duration: 0.3).peakUndershoot, 0)
+        XCTAssertEqual(MotionSpec.spring(response: 0.5, dampingRatio: 1).peakUndershoot, 0, accuracy: 1e-9)
+    }
+
+    func testSummaryNamesADipBelowTheStartAsWellAsAnOvershoot() {
+        let dip = MotionSpec.bezier(x1: 0.3, y1: -0.8, x2: 0.6, y2: 1, duration: 0.4)
+        XCTAssertGreaterThan(dip.peakUndershoot, 0.02)
+        XCTAssertEqual(dip.peakOvershoot, 0, accuracy: 1e-12)
+        XCTAssertEqual(dip.summary, "curve, 400 ms, dips \(Format.fixed(dip.peakUndershoot * 100, 1))% below the start")
+        let both = MotionSpec.bezier(x1: 0.6, y1: -0.5, x2: 0.4, y2: 1.4, duration: 0.5)
+        XCTAssertGreaterThan(both.peakOvershoot, 0.02)
+        XCTAssertGreaterThan(both.peakUndershoot, 0.02)
+        XCTAssertEqual(
+            both.summary,
+            "curve, 500 ms, overshoots \(Format.fixed(both.peakOvershoot * 100, 1))%, dips \(Format.fixed(both.peakUndershoot * 100, 1))% below the start")
+    }
+
     func testCodableRoundTrip() throws {
         for spec in [spring, .bezier(x1: 0.4, y1: 0, x2: 0.2, y2: 1, duration: 0.3), .linear(duration: 0.25)] {
             let data = try JSONEncoder().encode(spec)

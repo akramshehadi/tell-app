@@ -1,13 +1,13 @@
 import SwiftUI
 import TellCore
 
-/// One ruled row of the Logbook. The text sits on the grid, flush with the title above it. The selected bar reaches
-/// `pad` past the margins on each side so the text never touches its edge, and the row's frame is `overhang` wider
-/// than the table on each side to leave room for the focus ring outside the bar.
+/// One ruled row of the Logbook. The text sits on the grid, flush with the title above it, and nothing is drawn
+/// outside the margins. The selected row is held between two ink rules, 2 pt thick, or 4 pt while the list has
+/// the keyboard focus, and its text stays in full ink.
 struct LogbookRow: View {
     static let height: CGFloat = 56
-    static let pad: CGFloat = 12
-    static let overhang: CGFloat = pad + 4
+    /// The clear space between the spec column and the count after it.
+    static let gap: CGFloat = 12
 
     @Environment(\.theme) private var theme
     @Environment(\.page) private var page
@@ -22,7 +22,7 @@ struct LogbookRow: View {
 
     var body: some View {
         content
-            .frame(width: page.grid.content + 2 * Self.overhang, height: Self.height, alignment: .topLeading)
+            .frame(width: page.grid.content, height: Self.height, alignment: .topLeading)
             .contentShape(Rectangle())
             .simultaneousGesture(TapGesture().onEnded(select))
             .simultaneousGesture(TapGesture(count: 2).onEnded(open))
@@ -36,11 +36,11 @@ struct LogbookRow: View {
 
     private var content: some View {
         let grid = page.grid
-        let main = selected ? theme.bg : theme.ink
-        let sub = selected ? theme.bg.opacity(0.78) : theme.mute
-        let x = { (column: Int) -> CGFloat in grid.x(column) - grid.margin + Self.overhang }
+        let main = theme.ink
+        let sub = selected ? theme.ink : theme.mute
+        let x = { (column: Int) -> CGFloat in grid.x(column) - grid.margin }
         let marker: CGFloat = 16
-        let specWidth = grid.w(5) - marker - Self.pad
+        let specWidth = grid.w(5) - marker - Self.gap
         let (resultText, resultSize) = Self.fitBold(row.result, size: 16, avail: grid.w(3) - 8)
         // A date that does not fit one line breaks after the day instead of losing its middle.
         let dateWidth = grid.w(2) - 4
@@ -55,14 +55,11 @@ struct LogbookRow: View {
 
         return ZStack(alignment: .topLeading) {
             if selected {
-                rect(Self.overhang - Self.pad, 0, grid.content + 2 * Self.pad, Self.height, theme.ink)
-                if focused {
-                    Rectangle().strokeBorder(theme.ink, lineWidth: 2)
-                        .frame(width: grid.content + 2 * Self.pad + 8, height: Self.height + 8)
-                        .offset(x: Self.overhang - Self.pad - 4, y: -4).accessibilityHidden(true)
-                }
+                let weight: CGFloat = focused ? 4 : 2
+                rect(0, 0, grid.content, weight, theme.ink)
+                rect(0, Self.height - weight, grid.content, weight, theme.ink)
             } else if showsRule {
-                rect(Self.overhang, 0, grid.content, 1, theme.hair)
+                rect(0, 0, grid.content, 1, theme.hair)
             }
             ForEach(dateLines.indices, id: \.self) { line in
                 let fit = line == 0 ? dateFit : fitLine(dateLines[line], size: dateFit.size, avail: dateWidth, floor: 9.5)

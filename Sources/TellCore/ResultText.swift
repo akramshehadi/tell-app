@@ -28,9 +28,14 @@ public enum ResultText {
     public static func verdictNote(_ verdict: Verdict, rounds: Int) -> String? {
         switch verdict {
         case .canTell: return "For you, on this display, these two are different motions."
-        case .guessing: return "For you, on this display, these two are the same motion."
+        case .guessing: return "Over \(rounds) rounds, on this display, you could not tell these two apart."
         case .tooClose: return rounds < 24 ? "Run it again with 24 rounds to settle it." : "Even 24 rounds did not settle it."
         }
+    }
+
+    /// The Limit finding as a display line without its full stop. The result screen, the Logbook row and the card all say it this way.
+    public static func limitHeadline(_ result: LimitResult, reference: MotionSpec) -> String {
+        LimitText.summary(result, reference: reference).headline
     }
 
     /// `77 pt · 9.6% of the travel, at 98 ms`: the largest gap against the travel the test used.
@@ -60,7 +65,7 @@ public enum ResultText {
     ) -> String {
         let name = result.dimension.rawValue
         let summary = LimitText.summary(result, reference: reference)
-        let finding = ["\(summary.headline) in \(name).", summary.detail, summary.stopped].compactMap { $0 }.joined(separator: " ")
+        let finding = ["\(limitHeadline(result, reference: reference)) in \(name).", summary.detail, summary.stopped].compactMap { $0 }.joined(separator: " ")
         return """
         Limit: smallest change you can feel, \(name)
         \(referenceText ?? reference.swiftUICode)

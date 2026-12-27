@@ -41,14 +41,18 @@ Read this first after any restart. Continue from "Next", do not start over.
 
 ## Next
 
-Resumed on 2026-12-26. The user came back, opened the app and found Begin grey (row 68). Fixed and committed: the Bench opens on the first example whenever nothing is saved (D18). 186 tests pass. Rows 60 to 67 are fixed, verified in the real app and committed. 208 tests pass. Round 3 still owes the two reviews and the hand tests.
+Resumed on 2026-12-26. The user came back, opened the app and found Begin grey (row 68). Fixed and committed as 091dc1e: the Bench opens on the first example whenever nothing is saved (D18). Rows 60 to 67 are fixed, verified in the real app and committed as 778916b. 208 tests pass.
 
 Rule for every test launch: pass `-TellDataDirectory` with a path inside the project. A plain launch writes to the user's `~/Library/Application Support/Tell/`. That folder holds one Logbook entry from a Phase 3 hand test. It is not the user's and was left in place because deleting it needs their consent.
 
-Round 3 so far: break tests in the real app found rows 65 to 67. Bad specs, a zero and a huge duration, key mashing in a test and Esc during a 27 s play all behaved without a crash or stuck state. Two reviewers (designer, first-time user) were started on `scratch/snap9` and stopped before reporting, so their reviews must be run again.
+Round 3, done by me on 2026-12-26:
+- Hand tests in the real app: rapid clicking, quit in mid test and relaunch, a 27 s spring refused, modifiers named, Replay Reveal on an open entry (row 82).
+- Performance: frame survey 0 late frames in 18400 at 160 Hz. Idle on the Logbook for 30 s: 0.0% CPU, 92 MB, flat.
+- Both reviews ran on `scratch/snap11` and both said no. Findings are rows 69 to 92. My choices are in D19.
+- A fresh `implementer` has the consolidated list (items A to N in its brief, rows 69 to 90). It writes snapshots to `scratch/snap12`. Nothing of its work is verified or committed yet.
 
-1. Round 3: run the two reviews again, then give a fresh `implementer` rows 60 to 67 plus the review findings. Still to hand test in round 3: quit during a test and relaunch, light mode, full screen and a huge window, perf survey. Verify, commit.
-2. Rounds 4 and 5 at least, each a full pass, until one round finds no functional bug and no embarrassing visual flaw.
+1. When the implementer reports: build with no warnings, tests, `scratch/snap12/layout-report.json` with no problems, self-test, look at the changed screens at all sizes, check in the real app (navigation links, Begin on column 7, one-line spec field, Logbook selection, a test in a small window records its real travel). Close rows 69 to 90, commit.
+2. Rounds 4 and 5 at least, each a full pass with two fresh reviews, until one round finds no functional bug and no embarrassing visual flaw.
 3. Deliver: clean-checkout build, README.md (not written yet), NEEDS_HUMAN.md, final screenshots of the real app.
 
 ## Known issues

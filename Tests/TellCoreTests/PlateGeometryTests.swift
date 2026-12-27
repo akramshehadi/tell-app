@@ -59,6 +59,35 @@ final class PlateGeometryTests: XCTestCase {
         XCTAssertEqual(one.gapMark?.index, 0)
     }
 
+    func testDrawnExposuresSkipOnesWithin2PtOfTheLastDrawn() {
+        let plate = PlateGeometry(a: a, b: b, exposureCount: 14, travel: 640)
+        for track in [plate.a, plate.b] {
+            let drawn = track.drawn
+            XCTAssertEqual(drawn.first, 0)
+            XCTAssertEqual(drawn.last, 13, "the resting exposure is always drawn")
+            XCTAssertEqual(drawn, drawn.sorted())
+            for (previous, next) in zip(drawn, drawn.dropFirst()).dropLast() {
+                XCTAssertGreaterThanOrEqual(abs(track.offsets[next] - track.offsets[previous]), PlateGeometry.minimumSeparation)
+            }
+        }
+        // Near the end the spring has settled, so exposures there pile up; they must not all be drawn.
+        XCTAssertLessThan(plate.a.drawn.count, 14)
+    }
+
+    func testDrawnKeepsEveryExposureWhenTheyAreSpreadOut() {
+        let wide = PlateGeometry(a: .linear(duration: 0.3), b: .linear(duration: 0.4), exposureCount: 14, travel: 1300)
+        XCTAssertEqual(wide.b.drawn, Array(0..<14))
+        // A is done at 0.3 s, so the exposures after the first at rest repeat it; only the final one is kept.
+        XCTAssertEqual(wide.a.drawn, Array(0...10) + [13])
+    }
+
+    func testDrawnAlwaysEndsOnTheFinalExposureEvenWhenItBarelyMoved() {
+        let tiny = PlateGeometry(a: a, b: b, exposureCount: 14, travel: 1)
+        XCTAssertEqual(tiny.a.drawn, [0, 13])
+        XCTAssertEqual(PlateGeometry(a: a, b: b, exposureCount: 1, travel: 10).a.drawn, [0])
+        XCTAssertEqual(PlateGeometry(a: a, b: b, exposureCount: 0, travel: 10).a.drawn, [])
+    }
+
     func testReachIsOneForMotionsThatNeverOvershoot() {
         let smooth = MotionSpec.bezier(x1: 0.42, y1: 0, x2: 0.58, y2: 1, duration: 0.3)
         XCTAssertEqual(PlateGeometry.reach(a: smooth, b: .linear(duration: 0.4)), 1)

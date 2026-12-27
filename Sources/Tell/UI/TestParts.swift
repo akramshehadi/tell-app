@@ -136,7 +136,7 @@ struct AnswerControl: View {
     var body: some View {
         let color = enabled ? theme.ink : theme.ink.opacity(0.3)
         PlacedButton(id: id, x: x, y: y, w: w, h: 64, enabled: enabled, label: text, hint: hint, focus: focus, action: action) {
-            frameRect(0, 0, w, 64, color, 2)
+            frameRect(0, 0, w, 64, color, enabled ? 2 : 1)
             cap(withX(text, theme, color).font(HN.f("Bold", 28)).tracking(-0.5), size: 28, x: 22, base: 44)
             cap(arrow, HN.f("Medium", 26), size: 26, color: color, x: 0, base: 44, width: w - 22, trailing: true)
         }

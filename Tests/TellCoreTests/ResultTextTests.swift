@@ -32,11 +32,12 @@ final class ResultTextTests: XCTestCase {
 
     func testTheNoteAfterTheVerdict() {
         XCTAssertEqual(ResultText.verdictNote(.canTell, rounds: 12), "For you, on this display, these two are different motions.")
-        XCTAssertEqual(ResultText.verdictNote(.guessing, rounds: 12), "For you, on this display, these two are the same motion.")
+        XCTAssertEqual(ResultText.verdictNote(.guessing, rounds: 12), "Over 12 rounds, on this display, you could not tell these two apart.")
+        XCTAssertEqual(ResultText.verdictNote(.guessing, rounds: 24), "Over 24 rounds, on this display, you could not tell these two apart.")
         XCTAssertEqual(ResultText.verdictNote(.tooClose, rounds: 12), "Run it again with 24 rounds to settle it.")
         XCTAssertEqual(ResultText.verdictNote(.tooClose, rounds: 24), "Even 24 rounds did not settle it.")
         let copy = ResultText.tell(tellResult(correct: 6, verdict: .guessing), a: "A", b: "B", refreshRate: 60)
-        XCTAssertTrue(copy.contains("You were guessing. For you, on this display, these two are the same motion."))
+        XCTAssertTrue(copy.contains("You were guessing. Over 12 rounds, on this display, you could not tell these two apart."))
     }
 
     func testTellTooCloseAndGuessing() {
@@ -52,7 +53,7 @@ final class ResultTextTests: XCTestCase {
         Tell: blind test, 12 rounds
         A  A
         B  B
-        6 of 12 correct, p = 0.613. You were guessing. For you, on this display, these two are the same motion.
+        6 of 12 correct, p = 0.613. You were guessing. Over 12 rounds, on this display, you could not tell these two apart.
         Largest gap 75 pt · 9.4% of the travel, at 100 ms.
         160 Hz display.
         """)
@@ -97,11 +98,24 @@ final class ResultTextTests: XCTestCase {
         XCTAssertTrue(text.hasSuffix("\n120 Hz display."), text)
     }
 
+    func testLimitHeadlineIsOneSentenceForTheResultTheLogbookAndTheCard() {
+        let reference = MotionSpec.linear(duration: 0.3)
+        func headline(_ threshold: Double, floor: Bool = false, ceiling: Bool = false) -> String {
+            ResultText.limitHeadline(
+                LimitResult(threshold: threshold, dimension: .duration, trials: 30, reversals: 8, hitCeiling: ceiling, hitFloor: floor),
+                reference: reference)
+        }
+        XCTAssertEqual(headline(0.109), "You can feel 11%")
+        XCTAssertEqual(headline(0.089), "You can feel 8.9%")
+        XCTAssertEqual(headline(0.005, floor: true), "Below 0.5%")
+        XCTAssertEqual(headline(1, ceiling: true), "Not felt at 100%")
+    }
+
     func testLimitPinnedResults() {
         let reference = MotionSpec.linear(duration: 0.3)
         let floor = LimitResult(threshold: 0.005, dimension: .duration, trials: 40, reversals: 0, hitCeiling: false, hitFloor: true)
         XCTAssertTrue(ResultText.limit(floor, reference: reference, refreshRate: 60)
-            .contains("Below 0.5% in duration. You felt every change this test can make. At 300 ms, 0.5% is 2 ms. The last rounds were at the smallest change Tell can make."))
+            .contains("Below 0.5% in duration. You were right at every size this test can make. At 300 ms, 0.5% is 2 ms. The last rounds were at the smallest change Tell can make."))
         let ceiling = LimitResult(threshold: 1, dimension: .duration, trials: 40, reversals: 0, hitCeiling: true, hitFloor: false)
         XCTAssertTrue(ResultText.limit(ceiling, reference: reference, refreshRate: 60)
             .contains("Not felt at 100% in duration. Even double the duration went unnoticed. Try a longer animation, or run the blind test on two specs you believe differ. The last rounds were at the largest change Tell can make."))

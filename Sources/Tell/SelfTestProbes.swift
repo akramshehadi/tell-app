@@ -112,8 +112,8 @@ enum SelfTestProbes {
         return labels
     }
 
-    /// Whether every spec field cuts what it draws at its own frame, and, edited with a spec too long for its two
-    /// lines, scrolls inside that frame instead of drawing the rest over its surroundings.
+    /// Whether every spec field is one line that cuts what it draws at its own frame, scrolls sideways while it is
+    /// edited with a spec too long for it, and ends in an ellipsis once it is left.
     @MainActor static func specFieldsStayInsideTheirFrame(in window: NSWindow?) -> Bool {
         var fields: [SpecNSTextField] = []
         func walk(_ view: NSView) {
@@ -121,7 +121,9 @@ enum SelfTestProbes {
             view.subviews.forEach(walk)
         }
         if let root = window?.contentView { walk(root) }
-        guard let field = fields.first, fields.allSatisfy({ $0.layer?.masksToBounds == true }) else { return false }
+        guard let field = fields.first, fields.allSatisfy({ $0.layer?.masksToBounds == true && $0.maximumNumberOfLines == 1 }) else {
+            return false
+        }
         let original = field.stringValue
         defer {
             field.stringValue = original
@@ -129,11 +131,9 @@ enum SelfTestProbes {
         }
         guard window?.makeFirstResponder(field) == true else { return false }
         field.stringValue = String(repeating: "0.25, ", count: 40)
-        field.scrollsWhenTooLong()
-        guard field.cell?.isScrollable == true else { return false }
-        field.stringValue = original
-        field.scrollsWhenTooLong()
-        return field.cell?.isScrollable == false
+        guard field.cell?.isScrollable == true, field.cell?.wraps == false else { return false }
+        window?.makeFirstResponder(nil)
+        return field.cell?.isScrollable == false && field.lineBreakMode == .byTruncatingTail
     }
 
     /// A key press as the key monitor would see it, for probing the keys without a person at the keyboard.

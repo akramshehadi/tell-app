@@ -34,9 +34,9 @@ struct BenchView: View {
             } else {
                 limitDimension(grid, layout)
             }
-            if let a = analysis.specA, let scale = analysis.scale {
-                BenchPlot(a: a, b: analysis.specB, gap: analysis.gap, scale: scale, layout: layout, mode: model.draft.mode)
-            }
+            BenchPlot(
+                a: analysis.specA, b: analysis.specB, gap: analysis.gap, scale: analysis.scale, layout: layout,
+                mode: model.draft.mode)
             choices(grid, layout)
             sentence(grid, layout)
             beginBlock(grid, layout, analysis)
@@ -65,7 +65,8 @@ struct BenchView: View {
     private func begin() { if model.canBegin { model.begin() } }
 
     private func prompt(for letter: String) -> String {
-        model.draft.mode == .limit ? "Paste the animation to test." : "Paste animation \(letter) from your code."
+        letter == "A" ? "Paste a spec, like .spring(response: 0.35, dampingFraction: 0.8)"
+            : "Paste a spec, like cubic-bezier(0.4, 0, 0.2, 1) 300ms"
     }
 
     private func hint(_ grid: Grid, _ layout: BenchLayout) -> some View {
@@ -85,7 +86,7 @@ struct BenchView: View {
             cap(
                 "B", HN.f("Bold", size), size: size, color: theme.mute, x: grid.x(7), base: 186 - up, tracking: -2,
                 lsb: bearing("B", "HelveticaNeue-Bold", size)).accessibilityHidden(true)
-            label("Tell will change", theme, x: x, base: 107 - up)
+            label("What changes", theme, x: x, base: 107 - up)
             ForEach(Array([(LimitDimension.duration, "Duration", "how long"), (.bounce, "Bounce", "how springy")].enumerated()), id: \.offset) { index, item in
                 ChoiceTab(
                     id: "dimension-\(item.0.rawValue)", title: item.1, sub: item.2, selected: model.draft.limitDimension == item.0,
@@ -155,10 +156,12 @@ struct BenchView: View {
         let first = limit ? "You will see A twice, one of them altered." : "You will see A, B and an unlabelled X."
         let second = limit
             ? "Say which was \(model.draft.limitDimension == .duration ? "quicker" : "bouncier")." : "Say which one X was."
-        // Begin sits to the right of the sentence, so a narrow window sets it smaller rather than under the button.
-        let avail = grid.x(9) - grid.x(1) - 24
-        let wide = hnWidth(first, "HelveticaNeue-Medium", 32, tracking: -0.5)
-        let size = wide > avail ? max(22, (32 * avail / wide).rounded(.down)) : 32
+        // Begin starts at column 7, so the sentence keeps columns 1 to 6 and a narrow window sets it smaller.
+        let avail = grid.x(7) - grid.x(1) - 24
+        var size: CGFloat = 32
+        while size > 18, max(hnWidth(first, "HelveticaNeue-Medium", size, tracking: -0.5), hnWidth(second, "HelveticaNeue-Medium", size, tracking: -0.5)) > avail {
+            size -= 1
+        }
         return Surface {
             rect(grid.margin, layout.ruleY, grid.content, 2, theme.ink)
             cap(withX(first, theme).font(HN.f("Medium", size)).tracking(-0.5), size: size, x: grid.x(1), base: layout.sentenceBases.0)
@@ -169,7 +172,7 @@ struct BenchView: View {
     }
 
     private func beginBlock(_ grid: Grid, _ layout: BenchLayout, _ analysis: BenchAnalysis) -> some View {
-        let x = grid.x(9), w = grid.w(4), h = layout.beginHeight
+        let x = grid.x(7), w = grid.right - x, h = layout.beginHeight
         let enabled = model.canBegin
         var reason: String?
         if case let .blocked(text) = analysis.readiness {
@@ -185,19 +188,24 @@ struct BenchView: View {
                 if enabled {
                     rect(0, 0, w, h, theme.accent)
                 } else {
-                    frameRect(0, 0, w, h, theme.faint, 2)
+                    frameRect(0, 0, w, h, theme.faint, 1)
                 }
                 cap(
                     "Begin", HN.f("Bold", 30), size: 30, color: enabled ? theme.onAccent : theme.mute, x: 22, base: h / 2 + 6.5,
                     tracking: -0.6)
-                cap(
-                    "RETURN  \u{21A9}", mono(11, .medium), size: 11, color: enabled ? theme.onAccent : theme.mute, x: 0,
-                    base: h / 2 + 4.5, width: w - 22, trailing: true)
-            }
-            if let reason {
-                cap(
-                    reason, mono(11), size: 11, color: theme.mute, x: x - 24 - 380, base: layout.beginY + h - 0, width: 380,
-                    trailing: true)
+                // Where the RETURN hint stands when Begin works, the reason it does not stands when it does not.
+                let right = w - 22, begun = 22 + hnWidth("Begin", "HelveticaNeue-Bold", 30, tracking: -0.6) + 24
+                if enabled {
+                    cap(
+                        "RETURN  \u{21A9}", mono(11, .medium), size: 11, color: theme.onAccent, x: 0, base: h / 2 + 4.5,
+                        width: w - 22, trailing: true)
+                } else if let reason {
+                    let avail = right - begun
+                    let size = fitMono(reason, size: 11, avail: avail, floor: 9.5)
+                    cap(
+                        tailTruncated(reason, nsMono(size), to: avail), mono(size), size: size, color: theme.mute, x: begun,
+                        base: h / 2 + size * 0.357, width: avail, trailing: true)
+                }
             }
         }
     }
@@ -223,7 +231,7 @@ struct BenchView: View {
                     reduceMotion
                         ? "Reduce Motion is on in System Settings. Tell still plays both motions, because motion is the thing it compares."
                         : model.draft.mode == .limit
-                        ? "A turn is where your answers switch between right and wrong. The test ends after \(LimitSession.maxReversals) turns."
+                        ? "A turn is a switch between right and wrong. The test ends after \(LimitSession.maxReversals)."
                         : "Springs and curves are evaluated with Apple\u{2019}s own Spring and UnitCurve types.",
                     mono(10.5), size: 10.5, color: theme.mute, x: grid.x(1), base: base)
             }

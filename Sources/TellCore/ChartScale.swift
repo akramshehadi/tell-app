@@ -13,17 +13,20 @@ public struct ChartScale: Equatable, Sendable {
     private static let headroom = 1.14
     private static let margin = 0.08
 
+    /// The time axis of a chart with nothing to draw yet, long enough to look like a real one.
+    private static let emptyWindow = 0.3
+
     public let tMax: Double
     public let tickStep: Double
     public let pMin: Double
     public let pMax: Double
 
-    /// `b` is nil when only one motion is on the chart.
-    public init(a: MotionSpec, b: MotionSpec?) {
-        let specs = [a] + (b.map { [$0] } ?? [])
+    /// Either is nil when that spec cannot be read yet; with neither the axes are a default window.
+    public init(a: MotionSpec?, b: MotionSpec?) {
+        let specs = (a.map { [$0] } ?? []) + (b.map { [$0] } ?? [])
         let settle = specs.map(\.settlingDuration).max() ?? 0
         // A little past the settle so the curve is seen arriving rather than cut off.
-        let wanted = max(settle * 1.04, 0.05)
+        let wanted = specs.isEmpty ? Self.emptyWindow : max(settle * 1.04, 0.05)
         let step = Self.steps.first { wanted / $0 <= Double(Self.longestRow) } ?? Self.steps[Self.steps.count - 1]
         tickStep = step
         tMax = (wanted / step - 1e-9).rounded(.up) * step

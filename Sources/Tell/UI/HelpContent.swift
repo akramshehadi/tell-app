@@ -12,13 +12,13 @@ enum HelpContent {
         Section(title: "How the test works", paragraphs: [
             "Tell is a blind test for motion. You paste two animations, A and B, and it plays them on a small stage.",
             "Each round plays A, then B, then a third play, X, which is secretly one of the two. You say which one X was. Nothing is marked right or wrong while you go.",
-            "After 12 rounds (or 24, in Settings) Tell gives an exact verdict and shows the two motions side by side on a plate.",
+            "After 12 rounds (or 24, in Settings) Tell gives an exact verdict and shows the two motions side by side on the plate, the strip of exposures on a result.",
         ]),
         Section(title: "What the verdict means", paragraphs: [
             "You can tell. The chance of getting this many right by guessing is 5% or less.",
             "You were guessing. Guessing would do this well more than one time in five.",
             "Too close to call. In between: more than chance would give you, not enough to be sure. A test of 24 rounds settles it more firmly.",
-            "Chance by guessing is the chance that pure guessing would score as well as you did. It is the p-value of the test, shown as a percentage. Copy result gives it exactly.",
+            "Pure guessing does this well is the chance that guessing would score as well as you did, as a share of the time. It is the p-value of the test, shown as a percentage. Copy result gives it exactly.",
             "The line under the rounds says it in plain words, such as: pure guessing does this well 3 times in 1,000.",
         ]),
         Section(title: "Reading the plate", paragraphs: [
@@ -28,8 +28,8 @@ enum HelpContent {
         Section(title: "Limit", paragraphs: [
             "A Limit test finds the smallest change you can feel. Spec A is the reference: Tell plays it against copies of A that are changed by some amount, and you say which was quicker, or bouncier. B is not used.",
             "Quicker asks which play finished sooner. Bouncier asks which one overshot further before it settled.",
-            "Two right answers in a row make the change smaller. One wrong answer makes it larger. The staircase is that path, one step per round. A turn is where your answers switch between right and wrong. The test stops after eight turns, or 40 rounds. It stops sooner at either end: after eight right answers in a row at the smallest change Tell can make, or five wrong in a row at the largest.",
-            "The threshold is the average of the last six turns: the change you get right about 71% of the time. If you felt every change the test can make, it says so instead of giving a number. If you could not feel the largest one, it says that.",
+            "Two right answers in a row make the change smaller. One wrong answer makes it larger. The staircase is that path, one step per round. A turn is a switch between right and wrong. The test stops after eight turns, or 40 rounds. It stops sooner at either end: after eight right answers in a row at the smallest change Tell can make, or five wrong in a row at the largest.",
+            "The threshold is the average of the last six turns: the change you get right about 71% of the time. If you were right at every size this test can make, it says so instead of giving a number. Smallest tried is the smallest change the test presented. If you could not feel the largest one, it says that.",
         ]),
         Section(title: "What Tell cannot know", paragraphs: [
             "It tests you on this display, today. Frame times are the targets the display was asked for, not the light it made.",

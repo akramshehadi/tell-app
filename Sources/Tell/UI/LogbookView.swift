@@ -76,7 +76,8 @@ struct LogbookView: View {
                             let entry = entries[index]
                             LogbookRow(
                                 entry: entry, row: LogText.row(for: entry, now: reference),
-                                selected: entry.id == model.selectedEntryID, showsRule: index > 0,
+                                selected: entry.id == model.selectedEntryID,
+                                showsRule: index > 0 && entries[index - 1].id != model.selectedEntryID,
                                 focused: (focus == "list" && FocusVisibility.shared.keyboard) || forced == "list",
                                 select: { model.selectedEntryID = entry.id; focus = "list" },
                                 open: { model.open(entry: entry) }
@@ -92,8 +93,8 @@ struct LogbookView: View {
                 }
                 .onAppear { if let id = model.selectedEntryID { proxy.scrollTo(id) } }
             }
-            .frame(width: grid.content + 2 * LogbookRow.overhang, height: max(56, actionsY - 14 - listTop))
-            .offset(x: grid.margin - LogbookRow.overhang, y: listTop)
+            .frame(width: grid.content, height: max(56, actionsY - 14 - listTop))
+            .offset(x: grid.margin, y: listTop)
             .focusable()
             .focused($focus, equals: "list")
             .focusEffectDisabled()

@@ -26,7 +26,7 @@ A second test, Limit, finds a personal threshold. It makes the difference smalle
 
 ## Type
 
-One family, Helvetica Neue, set the way an eye chart or a Swiss timetable is set. The display weight is Bold and it is used large: the letters A, B and X stand 120 pt tall and the verdict runs the width of the window. Text is Medium and Regular at 13 and 15 pt. Specs and numbers are SF Mono with tabular figures, because a spec is code and a p-value has to line up with the one above it.
+One family, Helvetica Neue, set the way an eye chart or a Swiss timetable is set. The display weight is Bold and it is used large: the letters A, B and X stand 120 pt tall and the verdict runs the width of the window. Text is Medium and Regular at 13 and 15 pt. Specs and numbers are SF Mono with tabular figures, because a spec is code and a p-value has to line up with the one above it. The one exception is the row of headline figures on a result, which is set in the display weight with tabular figures (D19).
 
 The hierarchy has three steps and no more: the thing you are looking at (a letter or a verdict), the label that names it (11 pt capitals, tracked out), and the value (mono). Everything sits on a 12-column grid with 48 pt margins, 24 pt gutters and an 8 pt unit. Rules are hairlines. Nothing has a shadow, a gradient or a rounded card.
 

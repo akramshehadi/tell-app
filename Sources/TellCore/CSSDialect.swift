@@ -52,7 +52,7 @@ enum CSSDialect {
             let numbers = try splitTopLevel(match.group(1) ?? "").map { try SpecChecks.number($0, name: "Each value in cubic-bezier") }
             guard numbers.count == 4 else {
                 throw SpecParseError(
-                    message: "cubic-bezier needs four numbers.",
+                    message: "cubic-bezier takes four numbers. This has \(numbers.count).",
                     suggestion: "Try cubic-bezier(0.4, 0, 0.2, 1) 300ms")
             }
             points = (numbers[0], numbers[1], numbers[2], numbers[3])

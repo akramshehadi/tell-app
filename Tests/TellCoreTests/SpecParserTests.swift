@@ -267,6 +267,15 @@ final class SpecParserTests: XCTestCase {
                        "Try .spring(response: 0.35, dampingFraction: 0.8) or cubic-bezier(0.4, 0, 0.2, 1) 300ms")
     }
 
+    func testBezierWithTheWrongCountSaysHowManyNumbersItHas() {
+        let three = failure("cubic-bezier(0.4, 0, 0.2) 300ms")
+        XCTAssertEqual(three?.message, "cubic-bezier takes four numbers. This has 3.")
+        XCTAssertEqual(three?.suggestion, "Try cubic-bezier(0.4, 0, 0.2, 1) 300ms")
+        let many = "cubic-bezier(" + Array(repeating: "0.25", count: 13).joined(separator: ", ") + ")"
+        XCTAssertEqual(failure(many)?.message, "cubic-bezier takes four numbers. This has 13.")
+        XCTAssertEqual(failure("cubic-bezier(0.4, 0.2, 1, 0, 1) 300ms")?.message, "cubic-bezier takes four numbers. This has 5.")
+    }
+
     func testSpecificMessages() {
         XCTAssertEqual(failure(".spring(response: 0.35, dampingFraction: 0)")?.message, "dampingFraction must be above 0.")
         XCTAssertEqual(failure(".spring(response: 0, dampingFraction: 0.8)")?.message, "response must be between 0.01 and 10 seconds.")

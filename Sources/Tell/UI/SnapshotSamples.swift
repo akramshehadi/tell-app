@@ -21,6 +21,7 @@ extension Snapshot {
                 Shot(name: "reveal-guess-\(mode)", dark: dark, phase: .infinity, model: { result(.guess) }),
                 Shot(name: "limit-test-\(mode)", dark: dark, model: { limitTest(played: [.a, .b]) }),
                 Shot(name: "limit-test-blocked-\(mode)", dark: dark, model: { limitTest(played: []) }),
+                Shot(name: "test-unplayed-\(mode)", dark: dark, model: { test(playing: nil, played: []) }),
                 Shot(name: "limit-result-\(mode)", dark: dark, phase: .infinity, model: { limitResult(.normal) }),
                 Shot(name: "limit-floor-\(mode)", dark: dark, phase: .infinity, model: { limitResult(.floor) }),
                 Shot(name: "limit-ceiling-\(mode)", dark: dark, phase: .infinity, model: { limitResult(.ceiling) }),
@@ -69,6 +70,12 @@ extension Snapshot {
             Shot(name: "reveal-bouncy-small", size: small, phase: .infinity, model: { result(.bouncy) }),
             Shot(name: "reveal-bouncy-large", size: large, phase: .infinity, model: { result(.bouncy) }),
             Shot(name: "bench-bouncy-small", size: small, model: { bench(a: spring(0.35), b: bouncySpec) }),
+            Shot(name: "test-unplayed-small", size: small, model: { test(playing: nil, played: []) }),
+            Shot(name: "limit-test-playing-small", size: small, restAt: 0.8, model: { limitTest(played: [.a], playing: .b) }),
+            Shot(name: "limit-test-playing-light", restAt: 0.8, model: { limitTest(played: [.a], playing: .b) }),
+            Shot(name: "logbook-focus-light", focus: "list", model: { logbook(empty: false) }),
+            Shot(name: "logbook-focus-dark", dark: true, focus: "list", model: { logbook(empty: false) }),
+            Shot(name: "logbook-dark-small", size: small, dark: true, model: { logbook(empty: false) }),
             Shot(name: "test-bouncy-small", size: small, restAt: 0.8, model: { test(playing: .b, played: [.a, .b], bText: bouncySpec) }),
             Shot(name: "logbook-open-bouncy-small", size: small, phase: .infinity, model: { logbook(empty: false, opened: true, bouncy: true) }),
         ]
@@ -166,11 +173,11 @@ extension Snapshot {
         return session
     }
 
-    static func limitTest(played: Set<Stimulus>) -> AppModel {
+    static func limitTest(played: Set<Stimulus>, playing: Stimulus? = nil) -> AppModel {
         let model = AppModel()
         model.draft.mode = .limit
         model.draft.aText = spring(0.35)
-        model.pose(screen: .limit, limit: limitSession(.normal, answering: 8), played: played)
+        model.pose(screen: .limit, limit: limitSession(.normal, answering: 8), playing: playing, played: played)
         return model
     }
 

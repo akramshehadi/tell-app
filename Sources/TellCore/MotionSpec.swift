@@ -53,6 +53,17 @@ public enum MotionSpec: Equatable, Hashable, Codable, Sendable {
         return peak
     }
 
+    /// How far below the start the motion dips, as a fraction of the travel; 0 when it never does.
+    public var peakUndershoot: Double {
+        if case .linear = self { return 0 }
+        let steps = Int((settlingDuration / Self.sampleStep).rounded(.up))
+        var low = 0.0
+        for k in 0...max(steps, 1) {
+            low = min(low, progress(at: Double(k) * Self.sampleStep))
+        }
+        return -low
+    }
+
     public func scaled(time factor: Double) -> MotionSpec {
         switch self {
         case let .spring(response, dampingRatio):
@@ -98,7 +109,9 @@ public enum MotionSpec: Equatable, Hashable, Codable, Sendable {
 
     public var summary: String {
         let overshoot = peakOvershoot
-        let tail = overshoot >= 0.0005 ? ", overshoots \(Format.fixed(overshoot * 100, 1))%" : ""
+        let dip = peakUndershoot
+        var tail = overshoot >= 0.0005 ? ", overshoots \(Format.fixed(overshoot * 100, 1))%" : ""
+        if dip >= 0.0005 { tail += ", dips \(Format.fixed(dip * 100, 1))% below the start" }
         switch self {
         case .spring:
             return "spring, settles in \(Format.fixed(settlingDuration, 2)) s\(tail)"

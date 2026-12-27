@@ -20,12 +20,27 @@ public struct LimitSummary: Equatable, Sendable {
     public let millisecondsCell: String?
     /// The value at the right end of the threshold line on the staircase.
     public let thresholdLabel: String
+    /// The smallest change the run presented, for the fourth figure: `6.0%`, split as `6.0` and `%`. An en dash when the steps were not kept.
+    public internal(set) var smallestTriedCell = "\u{2013}"
+    public internal(set) var smallestTriedValue = "\u{2013}"
+    public internal(set) var smallestTriedUnit = ""
 }
 
 public enum LimitText {
     public static let floorPercent = 0.5
 
     public static func summary(_ result: LimitResult, reference: MotionSpec) -> LimitSummary {
+        var summary = outcome(result, reference: reference)
+        if let smallest = result.deltas.filter({ $0 > 0 }).min() {
+            let text = percentText(smallest)
+            summary.smallestTriedCell = text
+            summary.smallestTriedValue = String(text.dropLast())
+            summary.smallestTriedUnit = "%"
+        }
+        return summary
+    }
+
+    private static func outcome(_ result: LimitResult, reference: MotionSpec) -> LimitSummary {
         if result.hitCeiling {
             let largest = percentText(result.threshold)
             let advice = "Try a different spec as A, or run the blind test on two specs you believe differ."
@@ -52,7 +67,7 @@ public enum LimitText {
                 change = damping + "\(floor) is \(Format.fixed(floorPercent / 100, 3))."
             }
             return LimitSummary(
-                outcome: .floor, headline: "Below \(floor)", detail: "You felt every change this test can make. \(change)",
+                outcome: .floor, headline: "Below \(floor)", detail: "You were right at every size this test can make. \(change)",
                 stopped: stopNote(result, run: LimitSession.floorRun, wrong: false),
                 thresholdCell: "Below \(Format.trimmed(floorPercent, 1))%",
                 thresholdValue: "<\(Format.trimmed(floorPercent, 1))", thresholdUnit: "%", millisecondsCell: nil, thresholdLabel: "Below \(floor)")
@@ -87,7 +102,7 @@ public enum LimitText {
     private static func stopNote(_ result: LimitResult, run: Int, wrong: Bool) -> String {
         let end = wrong ? "largest" : "smallest"
         if result.trials < LimitSession.maxTrials {
-            return "Stopped early. You were \(wrong ? "wrong" : "right") \(number(run)) times in a row at the \(end) change Tell can make."
+            return "Ended at the \(wrong ? "ceiling" : "floor"). You were \(wrong ? "wrong" : "right") \(number(run)) times in a row at the \(end) change Tell can make."
         }
         return "The last rounds were at the \(end) change Tell can make."
     }

@@ -21,6 +21,8 @@ struct RevealPlate: View {
 
     /// The ruler counts the stage's own points, the ones the gap is quoted in, and is stretched to the plate's width.
     private var ruler: TravelRuler { TravelRuler(travel: travel) }
+    /// A motion that overshoots goes on past the end of the travel, and the ruler goes on with it to the furthest reach.
+    private var reachRuler: TravelRuler { TravelRuler(travel: travel * PlateGeometry.reach(a: a, b: b)) }
     private var pointScale: Double { Double(axis.travel) / max(travel, 1) }
 
     var body: some View {
@@ -35,7 +37,7 @@ struct RevealPlate: View {
             // The interval belongs to the label, so it is set under it; Start and End keep the label's own line, clear of it.
             label("Exposures", theme, x: grid.x(1), base: layout.plateLabelBase - 12, size: 9.5, color: theme.ink, bold: true)
             label(
-                "Every \(Int((plate.exposureInterval * 1000).rounded())) ms", theme, x: grid.x(1),
+                "One every \(Int((plate.exposureInterval * 1000).rounded())) ms", theme, x: grid.x(1),
                 base: layout.plateLabelBase, size: 9)
             label("Start", theme, x: axis.x0 - 40, base: layout.plateLabelBase - 12, size: 9, width: 80, centered: true)
             label("End", theme, x: axis.x1 - 40, base: layout.plateLabelBase - 12, size: 9, width: 80, centered: true)
@@ -73,13 +75,15 @@ struct RevealPlate: View {
         _ context: GraphicsContext, _ spec: MotionSpec, _ track: PlateGeometry.Track, _ y: CGFloat, _ colour: Color,
         _ travelled: Double
     ) {
-        let last = track.times.count - 1
-        for index in track.times.indices where track.times[index] <= travelled + 1e-9 {
+        // Exposures that would only overprint the last one are left out, so a settling motion is not a solid bar.
+        let drawn = track.drawn
+        let last = drawn.count - 1
+        for (position, index) in drawn.enumerated() where track.times[index] <= travelled + 1e-9 {
             let path = box(axis.x(track.offsets[index]), y)
-            if index == last {
+            if position == last {
                 context.fill(path, with: .color(colour))
             } else {
-                let strength = 0.28 + (0.62 - 0.28) * Double(index) / Double(max(last - 1, 1))
+                let strength = 0.28 + (0.62 - 0.28) * Double(position) / Double(max(last - 1, 1))
                 context.fill(path, with: .color(colour.opacity(strength)))
                 context.stroke(path, with: .color(colour.opacity(0.95)), lineWidth: 1)
             }
@@ -110,8 +114,9 @@ struct RevealPlate: View {
     }
 
     private func drawTravelScale(_ context: GraphicsContext) {
-        context.stroke(seg(axis.x0, layout.axisY, axis.x1, layout.axisY), with: .color(theme.ink), lineWidth: 1)
-        for tick in ruler.ticks {
+        let reachEnd = axis.x(reachRuler.travel * pointScale)
+        context.stroke(seg(axis.x0, layout.axisY, max(axis.x1, reachEnd), layout.axisY), with: .color(theme.ink), lineWidth: 1)
+        for tick in reachRuler.ticks {
             let x = axis.x(tick.offset * pointScale)
             context.stroke(
                 seg(x, layout.axisY, x, layout.axisY + (tick.isMajor ? 8 : 4)), with: .color(theme.ink), lineWidth: 1)
@@ -130,7 +135,7 @@ struct RevealPlate: View {
     private var travelLabels: some View {
         ZStack(alignment: .topLeading) {
             label("Travel, pt", theme, x: page.grid.x(1), base: layout.tickLabelBase, size: 9)
-            ForEach(ruler.labels, id: \.offset) { tick in
+            ForEach(ruler.labels + reachRuler.labels.filter { $0.offset > travel + 50 && !$0.text.hasSuffix("pt") }, id: \.offset) { tick in
                 cap(
                     tick.text, mono(9), size: 9, color: theme.mute, x: axis.x(tick.offset * pointScale) - 25, base: layout.tickLabelBase,
                     width: 50, centered: true)
@@ -178,6 +183,6 @@ struct RevealPlate: View {
         let gap = plate.gapMark == nil ? "" : (points < 1
             ? "The two are never a full point apart."
             : "Furthest apart at \(Int((plate.gap.time * 1000).rounded())) milliseconds, \(ResultText.gapPoints(plate.gap, travel: travel)) points, \(String(format: "%.1f", plate.gap.maxDifference * 100)) percent of the travel.")
-        return "Exposure plate. Row A and row B each show 14 exposures at equal steps in time, one every \(Int((plate.exposureInterval * 1000).rounded())) milliseconds, over \(Int((plate.window * 1000).rounded())) milliseconds, along a travel of \(Int(travel)) points. \(gap)"
+        return "Exposure plate. Row A and row B each show up to 14 exposures at equal steps in time, one every \(Int((plate.exposureInterval * 1000).rounded())) milliseconds, over \(Int((plate.window * 1000).rounded())) milliseconds, along a travel of \(Int(travel)) points. \(gap)"
     }
 }

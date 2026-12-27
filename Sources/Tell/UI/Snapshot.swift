@@ -12,6 +12,8 @@ enum Snapshot {
         var dark = false
         var phase: Double?
         var restAt: Double?
+        /// The control drawn as if it had the keyboard focus.
+        var focus: String?
         let model: () -> AppModel
         var view: (() -> AnyView)?
     }
@@ -51,6 +53,7 @@ enum Snapshot {
             root = AnyView(
                 ContentView(model: model)
                     .environment(\.frozenPhase, shot.phase)
+                    .environment(\.forcedFocus, shot.focus)
                     .overlay(alignment: .top) { FakeTitleBar(title: title(model), theme: theme, width: shot.size.width) }
                     .frame(width: shot.size.width, height: shot.size.height))
         }

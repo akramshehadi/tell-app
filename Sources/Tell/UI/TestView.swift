@@ -83,11 +83,13 @@ struct TestView: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityLabel(title)
             if limit {
-                answer("a", "A", "\u{2190}", grid.x(9), grid.w(2), layout, enabled, "Chooses A as the \(quicker) one.", blocked, "A was \(quicker)", "Left arrow")
-                answer("b", "B", "\u{2192}", grid.x(11), grid.w(2), layout, enabled, "Chooses B as the \(quicker) one.", blocked, "B was \(quicker)", "Right arrow")
+                answer("a", "A", "\u{2190}", grid.x(9), grid.w(2), layout, enabled, "Chooses A as the \(quicker) one.", blocked, "A was \(quicker)")
+                answer("b", "B", "\u{2192}", grid.x(11), grid.w(2), layout, enabled, "Chooses B as the \(quicker) one.", blocked, "B was \(quicker)")
+                reason(blocked, x: grid.x(9), layout)
             } else {
-                answer("a", "X is A", "\u{2190}", grid.x(7), grid.w(3), layout, enabled, "Says X was A.", blocked, "Left arrow", "Left arrow")
-                answer("b", "X is B", "\u{2192}", grid.x(10), grid.w(3), layout, enabled, "Says X was B.", blocked, "Right arrow", "Right arrow")
+                answer("a", "X is A", "\u{2190}", grid.x(7), grid.w(3), layout, enabled, "Says X was A.", blocked, "Left arrow")
+                answer("b", "X is B", "\u{2192}", grid.x(10), grid.w(3), layout, enabled, "Says X was B.", blocked, "Right arrow")
+                reason(blocked, x: grid.x(7), layout)
             }
         }
     }
@@ -101,17 +103,25 @@ struct TestView: View {
 
     private func answer(
         _ id: String, _ text: String, _ arrow: String, _ x: CGFloat, _ w: CGFloat, _ layout: TestLayout, _ enabled: Bool,
-        _ hint: String, _ blocked: String?, _ caption: String, _ arrowName: String
+        _ hint: String, _ blocked: String?, _ caption: String
     ) -> some View {
         Surface {
             AnswerControl(
                 id: "answer-\(id)", text: text, arrow: arrow, x: x, y: layout.answersY, w: w, enabled: enabled,
                 hint: blocked ?? hint, focus: $focus, action: { model.answer(first: id == "a") })
-            cap(
-                blocked ?? caption, mono(10.5), size: 10.5, color: theme.mute, x: x, base: layout.captionBase,
-                tracking: 0)
-            .opacity(blocked != nil && flash ? 0.25 : 1)
-            .accessibilityHidden(true)
+            if blocked == nil {
+                cap(caption, mono(10.5), size: 10.5, color: theme.mute, x: x, base: layout.captionBase, tracking: 0)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// Why the answers do nothing, said once under the pair and not under each button.
+    @ViewBuilder private func reason(_ blocked: String?, x: CGFloat, _ layout: TestLayout) -> some View {
+        if let blocked {
+            cap(blocked, mono(10.5), size: 10.5, color: theme.mute, x: x, base: layout.captionBase, tracking: 0)
+                .opacity(flash ? 0.25 : 1)
+                .accessibilityHidden(true)
         }
     }
 
@@ -144,15 +154,20 @@ struct TestView: View {
             : "Round \(min((model.tell?.currentIndex ?? 0) + 1, rounds)) of \(rounds)"
         let ends = "  \u{00B7}  Esc ends the test"
         let right = limit
-            ? "Ends after \(LimitSession.maxReversals) turns, \(LimitSession.maxTrials) rounds at most."
+            ? "A turn is a switch between right and wrong. The test ends after \(LimitSession.maxReversals)."
             : "Nothing is marked right or wrong until the end."
+        // The sentence on the right survives a narrow window by setting smaller, never by being dropped.
+        let leftWidth = hnWidth(round.uppercased(), "HelveticaNeue-Bold", 10.5, tracking: tracking)
+            + hnWidth(ends.uppercased(), "HelveticaNeue-Medium", 10.5, tracking: tracking)
+        let avail = grid.right - grid.x(1) - leftWidth - 24
+        let size = fitMono(right, size: 10.5, avail: avail, floor: 8.5)
         return Surface {
             cap(
                 Text(round.uppercased()).font(HN.f("Bold", 10.5)).tracking(tracking).foregroundColor(theme.ink)
                     + Text(ends.uppercased()).font(HN.f("Medium", 10.5)).tracking(tracking).foregroundColor(theme.mute),
                 size: 10.5, x: grid.x(1), base: layout.footerBase)
             cap(
-                right, mono(10.5), size: 10.5, color: theme.mute, x: grid.x(7), base: layout.footerBase, width: grid.w(6),
+                right, mono(size), size: size, color: theme.mute, x: grid.right - avail, base: layout.footerBase, width: avail,
                 trailing: true)
         }
         .accessibilityElement(children: .ignore)

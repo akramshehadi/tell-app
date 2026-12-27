@@ -6,7 +6,22 @@ public struct PlateGeometry: Equatable, Sendable {
     public struct Track: Equatable, Sendable {
         public let times: [Double]
         public let offsets: [Double]
+
+        /// The exposures worth drawing, as indexes: each at least `minimumSeparation` from the last one drawn, so a
+        /// motion that settles does not overprint itself into a bar. The first and the final resting one always stay.
+        public var drawn: [Int] {
+            guard let last = offsets.indices.last else { return [] }
+            var kept = [0]
+            for index in 1..<max(last, 1) where abs(offsets[index] - offsets[kept[kept.count - 1]]) >= PlateGeometry.minimumSeparation {
+                kept.append(index)
+            }
+            if last > 0 { kept.append(last) }
+            return kept
+        }
     }
+
+    /// Points on the plate below which one exposure would sit on the last.
+    public static let minimumSeparation = 2.0
 
     /// The exposure nearest the largest gap. Both tracks share one time grid, so one index serves both.
     public struct GapMark: Equatable, Sendable {

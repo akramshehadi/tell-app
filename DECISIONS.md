@@ -167,3 +167,17 @@ Chosen: `stop-run-2`. The staged icon set is in `design/icon/appiconset/`. It st
 - Clearing both fields during a session still leaves a blank Bench with a grey Begin. That state is the user's own edit, and Examples is one click away.
 - Every launch of the app by a test run passes `-TellDataDirectory` with a path inside the project. One Phase 3 hand test did not, and it wrote to the user's own data folder.
 
+
+## D19. Round 3 review choices (2026-12-26)
+
+Both round 3 reviews said no. The designer's reason was that the layout only holds at the default window size. The first-time user's reason was vocabulary. These are my calls on the points where the two reviews, or this round and an earlier one, pull apart.
+
+- **The Bench chart is always there.** Its frame and axes draw even when a spec is blank or cannot be read, with one line that says why a curve is missing. A void in the middle of the main screen is worse than an empty chart.
+- **A spec is one line.** It scrolls while you edit it and ends in an ellipsis when you do not. A spec that wraps in mid expression stops looking like code.
+- **Headline figures are display type.** The four big numbers on a result are set in Helvetica Neue Bold with tabular figures. Specs, readouts, table values and axis labels stay SF Mono. The brief said all numbers are mono. I amended it, because the big figures are the second thing you read after the verdict and belong to its voice.
+- **Selection in the Logbook is two heavy rules, not a slab.** Round 2 hung the slab 12 pt outside the margins to keep the text flush with the title. Round 3 called the overhang a flaw. Both complaints go away without the slab.
+- **Every screen but the test has a way out in the header.** The right end of the header is the navigation slot. It says LOGBOOK on the Bench and BENCH on the Logbook and on results. The first-time user could not find the way back.
+- **Begin starts on column 7.** The Bench is set in two halves and Begin now fills the right one, under the test choice and where the answer buttons sit on the next screen. The reason Begin is disabled moves inside the button.
+- **The guessing verdict stops short of "the same motion".** Twelve rounds show that you could not tell two motions apart. They do not show that the motions are the same.
+- **A Limit result has four figures.** The fourth is the smallest change that was tried. It makes the stat dividers meet the four actions below.
+- **Not changed.** Amber A and blue B appear only on results (D11). "DISPLAY 160 HZ" stays, since it is measured. The word "exposures" stays, with its interval spelled out.

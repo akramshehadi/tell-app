@@ -276,13 +276,20 @@ final class AppModel {
     var canAnswer: Bool { answerBlockedReason == nil && screen.isTest && (tell != nil || limit != nil) }
 
     /// Why an answer would be refused right now, or nil when it would be accepted (or there is nothing to answer).
+    /// A motion counts as seen once it has settled, so one still playing is waited for rather than played again.
     var answerBlockedReason: String? {
+        func waiting(_ needed: [Stimulus]) -> String? {
+            guard let playing, needed.contains(playing) else { return nil }
+            return "Wait for \(playing.rawValue.uppercased()) to finish."
+        }
         switch screen {
         case .tell:
             guard let tell, !tell.isFinished else { return nil }
-            return played.contains(.x) ? nil : "Play X first"
+            return played.contains(.x) ? nil : (waiting([.x]) ?? "Play X first")
         case .limit:
             guard limit?.current != nil else { return nil }
+            let missing = [Stimulus.a, .b].filter { !played.contains($0) }
+            if let wait = waiting(missing) { return wait }
             switch (played.contains(.a), played.contains(.b)) {
             case (true, true): return nil
             case (false, false): return "Play both first"

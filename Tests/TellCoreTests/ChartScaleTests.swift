@@ -20,6 +20,19 @@ final class ChartScaleTests: XCTestCase {
         XCTAssertLessThan(alone.tMax, 0.3)
     }
 
+    func testAChartWithNoSpecStillHasAxes() {
+        let empty = ChartScale(a: nil, b: nil)
+        XCTAssertGreaterThan(empty.tMax, 0.2)
+        XCTAssertEqual(empty.ticks.first, 0)
+        XCTAssertEqual(empty.ticks.last ?? 0, empty.tMax, accuracy: 1e-9)
+        XCTAssertEqual(empty.pMin, 0)
+        XCTAssertEqual(empty.pMax, 1.14, accuracy: 1e-12)
+    }
+
+    func testAChartWithOnlyBFollowsB() {
+        XCTAssertEqual(ChartScale(a: nil, b: quick), ChartScale(a: quick, b: nil))
+    }
+
     func testTicksAreRoundAndFewForEveryLength() {
         for seconds in [0.01, 0.04, 0.1, 0.27, 0.6, 0.9, 1.4, 2.9, 4.4, 7.3, 10.0] {
             let scale = ChartScale(a: .linear(duration: seconds), b: nil)

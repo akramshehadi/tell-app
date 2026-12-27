@@ -26,7 +26,10 @@ struct RevealContent: View {
         let verdict = ease(phase, clock.verdictAt, clock.verdictAt + RevealClock.verdictFade)
         Surface {
             headline.view(theme: theme, layout: layout, x: grid.x(1)).opacity(verdict)
-            FigureTable(figures: figures, y: layout.tableY, height: layout.tableHeight).opacity(verdict)
+            FigureTable(
+                figures: figures, y: layout.tableY, height: layout.tableHeight,
+                numeral: FigureTable.numeralSize(headline: layout.headlineSize)
+            ).opacity(verdict)
             RevealPlate(a: a, b: b, travel: travel, plate: plate, axis: axis, layout: layout, clock: clock, phase: phase)
             if showsSpecs { specsLine.opacity(ease(phase, clock.specsAt, clock.specsAt + 0.12)) }
             roundsBlock
@@ -40,8 +43,8 @@ struct RevealContent: View {
         return [
             Figure(label: "Correct", value: "\(result.correct)", unit: " of \(result.rounds)", column: 1, span: 3),
             Figure(
-                label: "Chance by guessing", value: under ? String(chance.dropFirst(6)) : chance, prefix: under ? "under" : "",
-                column: 4, span: 3),
+                label: "Pure guessing does this well", value: under ? String(chance.dropFirst(6)) : chance, unit: " of the time",
+                prefix: under ? "under" : "", shortLabel: "Guessing does this well", column: 4, span: 3),
             Figure(label: "Largest gap", value: ResultText.gapPoints(result.gap, travel: travel), unit: " pt", column: 7, span: 3),
             Figure(label: "Gap at", value: "\(Int((result.gap.time * 1000).rounded()))", unit: " ms", column: 10, span: 3),
         ]

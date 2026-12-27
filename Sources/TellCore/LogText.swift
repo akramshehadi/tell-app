@@ -57,7 +57,7 @@ public enum LogText {
     public static func headline(of entry: LogEntry) -> String {
         switch entry.kind {
         case let .tell(_, _, _, _, result): return headline(result.verdict)
-        case let .limit(reference, _, result): return LimitText.summary(result, reference: reference).headline
+        case let .limit(reference, _, result): return ResultText.limitHeadline(result, reference: reference)
         }
     }
 
@@ -69,16 +69,9 @@ public enum LogText {
                 date: date, result: sentence(result.verdict), specA: aText, specB: bText,
                 count: "\(result.correct) of \(result.rounds)", chance: Stats.chancePercent(result.pValue))
         case let .limit(reference, referenceText, result):
-            let summary = LimitText.summary(result, reference: reference)
             let name = result.dimension.rawValue
-            let text: String
-            switch summary.outcome {
-            case .measured: text = "\(LimitText.percentText(result.threshold)) \(name)"
-            case .floor: text = "< \(Format.trimmed(LimitText.floorPercent, 1))% \(name)"
-            case .ceiling: text = summary.headline
-            }
             return Row(
-                date: date, result: text, specA: referenceText, specB: "A, \(name) changed",
+                date: date, result: ResultText.limitHeadline(result, reference: reference), specA: referenceText, specB: "A, \(name) changed",
                 count: "\(result.trials) rounds", chance: "\u{2013}")
         }
     }
