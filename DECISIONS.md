@@ -181,3 +181,9 @@ Both round 3 reviews said no. The designer's reason was that the layout only hol
 - **The guessing verdict stops short of "the same motion".** Twelve rounds show that you could not tell two motions apart. They do not show that the motions are the same.
 - **A Limit result has four figures.** The fourth is the smallest change that was tried. It makes the stat dividers meet the four actions below.
 - **Not changed.** Amber A and blue B appear only on results (D11). "DISPLAY 160 HZ" stays, since it is measured. The word "exposures" stays, with its interval spelled out.
+
+## D20. Round 4: the smallest window grows to 860x640
+
+Two designer reviews in a row said the verdict loses its rank in the smallest window. Round 3 shrank the stat numerals under it. Round 4 found it smaller than the Logbook title. The cause is height: at 580 pt the plate, the stats, the rounds and the actions leave about 40 pt for the line the whole app exists to print. I chose to raise the minimum height to 640 pt and give all of the gain to the verdict, with a floor of 56 pt. The alternative was to drop the rounds strip or the stats at the small size, which removes evidence from the result. The default display mode of every Mac laptop I know of that runs macOS 14 gives about 800 pt of height. That is from memory, not measured, and a scaled "larger text" mode can be shorter.
+
+Also decided here. A spec that does not fit its field is set smaller, down to 11 pt, before it is cut with an ellipsis. Round 3 chose one line over wrapping and that stays. The "Furthest apart" label keeps its free-ground placement and gains a paper backing, which can only cover gridlines because the ground under it is free of curves. The gap bracket on the plate is drawn at the moment of the largest gap, not at the nearest exposure. The third Limit figure is the threshold in its own unit (52 ms) where there is one, since the headline already gives the percentage.

@@ -143,9 +143,9 @@ enum SelfTestProbes {
             characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: keyCode)
     }
 
-    /// Presses the first element with this label, as VoiceOver would. False when there is none or it cannot be pressed.
-    static func press(_ label: String, in window: NSWindow?) -> Bool {
-        guard let node = nodes(in: window).first(where: { $0.label == label }),
+    /// Presses the first element with this label (and role, when given), as VoiceOver would. False when there is none or it cannot be pressed.
+    static func press(_ label: String, role: String? = nil, in window: NSWindow?) -> Bool {
+        guard let node = nodes(in: window).first(where: { $0.label == label && (role == nil || $0.role == role) }),
               node.element.responds(to: NSSelectorFromString("accessibilityPerformPress")) else { return false }
         _ = node.element.perform(NSSelectorFromString("accessibilityPerformPress"))
         return true

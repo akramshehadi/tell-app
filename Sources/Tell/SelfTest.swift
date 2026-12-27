@@ -194,6 +194,11 @@ enum SelfTest {
         model.undo()
         report["deleteUndo"] = ["before": before, "afterDelete": afterDelete, "afterUndo": model.logbook.entries.count]
 
+        let checks = problem == nil ? await SelfTestChecks.run(model, tellEntry: tellEntry) : SelfTestChecks.Outcome()
+        report.merge(checks.values) { $1 }
+        report["navigationAndKeyChecks"] = checks.passes
+        if problem == nil, let failed = checks.passes.filter({ !$0.value }).keys.sorted().first { problem = "A check failed: \(failed)." }
+
         if problem == nil, let failed = presses.filter({ !$0.value }).keys.sorted().first { problem = "A press did not work: \(failed)." }
         report["menuTitles"] = menuChecks
         report["accessibilityPresses"] = presses
@@ -212,7 +217,7 @@ enum SelfTest {
         NSApp.terminate(nil)
     }
 
-    private static func name(of screen: Screen) -> String {
+    static func name(of screen: Screen) -> String {
         switch screen {
         case .bench: return "bench"
         case .tell: return "tell"
