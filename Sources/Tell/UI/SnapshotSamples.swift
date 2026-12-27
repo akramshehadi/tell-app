@@ -32,7 +32,7 @@ extension Snapshot {
                     name: "settings-\(mode)", size: CGSize(width: SettingsView.width, height: SettingsView.height), dark: dark,
                     model: { AppModel() }, view: { AnyView(SettingsView(model: AppModel())) }),
                 Shot(
-                    name: "help-\(mode)", size: CGSize(width: HelpView.width, height: 2300), dark: dark,
+                    name: "help-\(mode)", size: CGSize(width: HelpView.width, height: 2520), dark: dark,
                     model: { AppModel() }, view: { AnyView(HelpView()) }),
             ]
         }
@@ -63,7 +63,10 @@ extension Snapshot {
             ]
         }
         all += [
+            Shot(name: "limit-ceiling-mixed-light", phase: .infinity, model: { limitResult(.ceilingMixed) }),
+            Shot(name: "limit-ceiling-mixed-small", size: small, phase: .infinity, model: { limitResult(.ceilingMixed) }),
             Shot(name: "bench-limit-small", size: small, model: { bench(limit: true) }),
+            Shot(name: "bench-limit-large", size: large, model: { bench(limit: true) }),
             Shot(name: "bench-overlong-small", size: small, model: { bench(overlong: true) }),
             Shot(name: "logbook-open-small", size: small, phase: .infinity, model: { logbook(empty: false, opened: true) }),
             Shot(name: "logbook-open-large", size: large, phase: .infinity, model: { logbook(empty: false, opened: true) }),
@@ -146,7 +149,7 @@ extension Snapshot {
         return model
     }
 
-    enum LimitOutcome { case normal, floor, ceiling }
+    enum LimitOutcome { case normal, floor, ceiling, ceilingMixed }
 
     /// A repeatable generator, so the sample staircases are the same every run.
     struct SplitMix: RandomNumberGenerator {
@@ -173,7 +176,7 @@ extension Snapshot {
             switch outcome {
             case .normal: correct = trial.delta > 0.12 || Bool.random(using: &coin)
             case .floor: correct = true
-            case .ceiling: correct = false
+            case .ceiling, .ceilingMixed: correct = false
             }
             let correctIsFirst = !trial.variantFirst   // duration: the reference is the right pick
             session.answer(firstWasMore: correct ? correctIsFirst : !correctIsFirst, using: &rng)
@@ -220,12 +223,23 @@ extension Snapshot {
     }
 
     static func limitEntry(day: Int, _ outcome: LimitOutcome = .normal) -> LogEntry {
-        let result = limitSession(outcome).result
+        let result = outcome == .ceilingMixed ? mixedCeiling : limitSession(outcome).result
         guard let result else { preconditionFailure("sample limit session did not finish") }
         return LogEntry(
             date: Date(timeIntervalSince1970: 1_767_000_000 - Double(day) * 86_400),
             kind: .limit(reference: spec(spring(0.35)), referenceText: spring(0.35), result: result), stimulus: "slide", refreshRate: 160)
     }
+
+    /// A person who was right about as often as not and then missed five in a row at the largest change: guessing, not backwards.
+    static let mixedCeiling: LimitResult = {
+        let deltas = [
+            0.4, 0.4, 0.267, 0.267, 0.178, 0.178, 0.267, 0.267, 0.4, 0.4, 0.267, 0.267, 0.4, 0.4, 0.6, 0.6, 0.4, 0.4, 0.6, 0.6, 0.72,
+            0.72, 0.6, 0.6, 0.72, 1.0, 1.0, 1.0, 1.0, 1.0,
+        ]
+        return LimitResult(
+            threshold: 1.0, dimension: .duration, trials: deltas.count, reversals: 3, hitCeiling: true, hitFloor: false,
+            deltas: deltas, reversalRounds: [6, 8, 14], rightAnswers: 14)
+    }()
 
     static func limitResult(_ outcome: LimitOutcome) -> AppModel {
         let model = AppModel()

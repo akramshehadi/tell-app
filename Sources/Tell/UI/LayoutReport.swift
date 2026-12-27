@@ -41,6 +41,27 @@ enum LayoutReport {
         return Entry(name: name, size: size, fittingWidth: widest, fittingHeight: lowest, problems: problems)
     }
 
+    /// The 2 pt rule under the Bench's spec row, the only full-width 2 pt shape on that screen.
+    static func benchRuleY(marks: [Mark], size: CGSize) -> CGFloat? {
+        let content = Grid(width: size.width).content
+        return marks.first { $0.text == nil && abs($0.rect.height - 2) < 0.01 && abs($0.rect.width - content) < 0.5 }?.rect.minY
+    }
+
+    /// Switching the Bench between Blind and Limit must not move the rule: the specs, the choices and Begin hang
+    /// from it. `rules` holds the rule's y by snapshot name; each Limit snapshot is held to its Blind partner.
+    static func matchRules(_ rules: [String: CGFloat], pairs: [(blind: String, limit: String)], into entries: inout [Entry]) {
+        for pair in pairs {
+            guard let blind = rules[pair.blind], let limit = rules[pair.limit],
+                let index = entries.firstIndex(where: { $0.name == pair.limit })
+            else { continue }
+            guard abs(blind - limit) > 0.01 else { continue }
+            let old = entries[index]
+            entries[index] = Entry(
+                name: old.name, size: old.size, fittingWidth: old.fittingWidth, fittingHeight: old.fittingHeight,
+                problems: old.problems + ["rule under the specs is at y \(limit), in Blind (\(pair.blind)) it is at \(blind)"])
+        }
+    }
+
     /// The display line of a screen starts at the shared cap line, is never set under the floor, and is never set
     /// smaller than the Logbook title unless its own width is what stops it.
     private static func displayProblems(_ marks: [Mark], grid: Grid) -> [String] {

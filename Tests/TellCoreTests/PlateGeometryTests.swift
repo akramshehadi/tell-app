@@ -173,3 +173,50 @@ final class LimitAnswerTests: XCTestCase {
         try check(.bounce, truthful: false)
     }
 }
+
+final class PlateNoteTests: XCTestCase {
+    /// The bouncy pair of the reveal at 1200 pt: A is nearly home at the gap moment while B has overshot, so the
+    /// bracket starts just right of the End rule and the note's natural left-hand spot ran across it.
+    private func bouncyBracket() throws -> (left: Double, right: Double, start: Double, end: Double) {
+        let a = MotionSpec.spring(response: 0.35, dampingRatio: 0.8)
+        let b = MotionSpec.spring(response: 0.45, dampingRatio: 0.4)
+        let start = 200.0, grid = 1152.0
+        let travel = (grid - 40 - start) / PlateGeometry.reach(a: a, b: b)
+        let mark = try XCTUnwrap(PlateGeometry(a: a, b: b, exposureCount: 14, travel: travel).gapMark)
+        let xs = [start + mark.aOffset, start + mark.bOffset]
+        return (xs.min()! + 20, xs.max()! + 20, start, start + travel)
+    }
+
+    func testTheBouncyNoteDoesNotRunAcrossTheEndRule() throws {
+        let bracket = try bouncyBracket()
+        let width = 252.0
+        let natural = bracket.left - PlateNote.bracketGap - width
+        XCTAssertGreaterThan(natural + width, bracket.end - PlateNote.clearance, "the bug: the left-hand note reaches the End rule")
+        let x = try XCTUnwrap(PlateNote.place(
+            side: .left, width: width, bracketLeft: bracket.left, bracketRight: bracket.right,
+            rules: [bracket.start, bracket.end], bounds: bracket.start...1152))
+        XCTAssertLessThanOrEqual(x + width, bracket.end - PlateNote.clearance)
+        XCTAssertGreaterThanOrEqual(x, bracket.start + PlateNote.clearance)
+    }
+
+    func testRightSideSlidesPastARuleItWouldTouch() {
+        let x = PlateNote.place(
+            side: .right, width: 100, bracketLeft: 300, bracketRight: 400, rules: [200, 500], bounds: 200...900)
+        XCTAssertEqual(x, 506)
+    }
+
+    func testANoteThatFitsStaysWhereItIs() {
+        let x = PlateNote.place(
+            side: .right, width: 100, bracketLeft: 300, bracketRight: 400, rules: [200, 900], bounds: 200...1100)
+        XCTAssertEqual(x, 416)
+        XCTAssertEqual(
+            PlateNote.place(side: .left, width: 100, bracketLeft: 600, bracketRight: 700, rules: [200, 900], bounds: 200...1100), 484)
+    }
+
+    func testNoSpotWhenSlidingRunsIntoTheOtherRuleOrTheBounds() {
+        XCTAssertNil(PlateNote.place(
+            side: .left, width: 300, bracketLeft: 520, bracketRight: 700, rules: [200, 500], bounds: 200...900))
+        XCTAssertNil(PlateNote.place(
+            side: .right, width: 300, bracketLeft: 300, bracketRight: 400, rules: [200, 500], bounds: 200...700))
+    }
+}

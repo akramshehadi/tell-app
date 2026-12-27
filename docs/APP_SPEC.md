@@ -67,8 +67,8 @@ Actions: Copy Result (Shift-Command-C), Save Card (Command-S, PNG through a save
 ## Limit test
 
 - Each round has two intervals, named A and B, one holding the reference and one the variant. Keys as in Tell: `A`, `B` play; Left and Right answer `A was quicker` or `B was quicker` (or `bouncier`). Both must finish once before an answer is accepted.
-- Progress shows the round number and `Reversal 3 of 8`. No right or wrong.
-- Result: `You can feel a 9% change in duration.` with the second line `At 350 ms that is 31 ms.`, and the staircase drawn as a track of delta by round with reversals marked. If the floor was reached: `You reached the floor of this test, 0.5%.` If the ceiling: `This test could not find your limit.`
+- Progress shows `Round 9 · 1 of 8 turns`. No right or wrong.
+- Result: `You can feel a 9% change in duration.` with the second line `At 350 ms that is 31 ms.`, and the staircase drawn as a track of delta by round with reversals marked. If the floor was reached: `You reached the floor of this test, 0.5%.` If the ceiling: `Not felt at 100%.` with `Even double the duration went unnoticed. Try a longer animation.`, or, when the right count is improbably low for guessing (lower-tail binomial p of 0.05 or less), `Wrong N of M.` with `Guessing is rarely this wrong. You may have picked the other play each time. Run it again and choose the quicker play.`
 
 ## Logbook
 

@@ -33,6 +33,9 @@ public struct LimitSummary: Equatable, Sendable {
 
 public enum LimitText {
     public static let floorPercent = 0.5
+    /// A ceiling run that guessing would do this badly at most this often is reported as wrong, not as unnoticed.
+    public static let backwardsChance = 0.05
+    static let millisecondsLabel = "In milliseconds"
 
     /// What the Bench and the running test both say under the ticks: what a turn is and when the test ends.
     public static var turnNote: String { turnNoteLines.joined(separator: " ") }
@@ -65,11 +68,11 @@ public enum LimitText {
         case (.duration, _):
             let milliseconds = reference.settlingDuration * 1000
             switch summary.outcome {
-            case .ceiling: return ("In time", "None", "")
+            case .ceiling: return (Self.millisecondsLabel, ">" + Format.fixed(milliseconds, 0), " ms")
             case .floor:
                 let least = Format.fixed(milliseconds * floorPercent / 100, 0)
-                return ("In time", "<" + (least == "0" ? "1" : least), " ms")
-            case .measured: return ("In time", Format.fixed(result.threshold * milliseconds, 0), " ms")
+                return (Self.millisecondsLabel, "<" + (least == "0" ? "1" : least), " ms")
+            case .measured: return (Self.millisecondsLabel, Format.fixed(result.threshold * milliseconds, 0), " ms")
             }
         case let (.bounce, .spring(_, ratio)):
             switch summary.outcome {
@@ -85,15 +88,22 @@ public enum LimitText {
         if result.hitCeiling {
             let largest = percentText(result.threshold)
             let advice = "Try a different spec as A, or run the blind test on two specs you believe differ."
-            let detail: String
+            var headline = "Not felt at \(largest)"
+            var detail: String
             switch result.dimension {
-            case .duration: detail = "Even double the duration went unnoticed. Try a longer animation, or run the blind test on two specs you believe differ."
+            case .duration: detail = "Even double the duration went unnoticed. Try a longer animation."
             case .bounce: detail = "Even the least damped version of A went unnoticed. \(advice)"
             }
+            if let right = result.rightAnswers, Stats.binomialLowerTail(correct: right, of: result.trials) <= backwardsChance {
+                let asked = result.dimension == .duration ? "quicker" : "bouncier"
+                headline = "Wrong \(result.trials - right) of \(result.trials)"
+                detail = "Guessing is rarely this wrong. You may have picked the other play each time. Run it again and choose the \(asked) play."
+            }
             return LimitSummary(
-                outcome: .ceiling, headline: "Not felt at \(largest)", detail: detail,
+                outcome: .ceiling, headline: headline, detail: detail,
                 stopped: stopNote(result, run: LimitSession.ceilingRun, wrong: true),
-                thresholdCell: "Not found", thresholdValue: "None", thresholdUnit: "", millisecondsCell: nil, thresholdLabel: "Not felt")
+                thresholdCell: "Not found", thresholdValue: ">" + String(percentText(result.threshold).dropLast()), thresholdUnit: "%",
+                millisecondsCell: nil, thresholdLabel: "Not felt")
         }
         if result.hitFloor {
             let floor = "\(Format.trimmed(floorPercent, 1))%"

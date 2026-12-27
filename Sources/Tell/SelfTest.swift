@@ -121,14 +121,18 @@ enum SelfTest {
         model.revealSkipRequested += 1
         await probeTree("tellResult")
         await checkMenus("result screen")
-        var newTestAttempts = 0
-        while !SelfTestProbes.nodes(in: model.mainWindow).contains(where: { $0.label == "New test" }), newTestAttempts < 20 {
-            newTestAttempts += 1
+        // Four random answers are all right once in sixteen runs. That verdict offers "Run 24 rounds" where
+        // "New test" would be, so the way back is the header link.
+        let wayBack = model.currentEntry.map { LogText.headline(of: $0) } == LogText.headline(.guessing) ? "New test" : "Bench"
+        var wayBackAttempts = 0
+        while !SelfTestProbes.nodes(in: model.mainWindow).contains(where: { $0.label == wayBack }), wayBackAttempts < 20 {
+            wayBackAttempts += 1
             try? await Task.sleep(nanoseconds: 500_000_000)
         }
-        report["newTestButtonAfterSeconds"] = Double(newTestAttempts) * 0.5
+        report["wayBackFromResult"] = wayBack
+        report["wayBackAfterSeconds"] = Double(wayBackAttempts) * 0.5
         report["ax_tellResultLater"] = SelfTestProbes.summary(SelfTestProbes.nodes(in: model.mainWindow))
-        presses["New test"] = await press("New test") && model.screen == .bench
+        presses[wayBack] = await press(wayBack) && model.screen == .bench
 
         // A Limit session: random answers until it finishes (at most 40 rounds).
         var limitRounds = 0

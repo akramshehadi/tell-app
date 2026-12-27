@@ -99,8 +99,12 @@ struct RevealPlate: View {
     private func drawGap(_ context: GraphicsContext, _ mark: PlateGeometry.GapMark, growth: Double) {
         let xa = axis.x(mark.aOffset), xb = axis.x(mark.bOffset)
         let dash = StrokeStyle(lineWidth: 1.5, dash: [4, 3])
-        context.stroke(box(xa, layout.aY), with: .color(theme.amber), style: dash)
-        context.stroke(box(xb, layout.bY), with: .color(theme.blue), style: dash)
+        // Over its own colour the dashes would vanish into the settled exposure, so each dash gets a paper rim.
+        let rim = StrokeStyle(lineWidth: 3.5, dash: [4, 3])
+        for (x, y, colour) in [(xa, layout.aY, theme.amber), (xb, layout.bY, theme.blue)] {
+            context.stroke(box(x, y), with: .color(theme.bg), style: rim)
+            context.stroke(box(x, y), with: .color(colour), style: dash)
+        }
         guard mark.distance >= 1 else { return }
         let left = min(xa, xb) + size / 2, right = max(xa, xb) + size / 2
         let end = left + (right - left) * growth
@@ -146,30 +150,44 @@ struct RevealPlate: View {
         .accessibilityHidden(true)
     }
 
-    /// Beside the bracket, on whichever side has room before the Start or End rule. When even the smallest size
-    /// does not fit on one line it is set on two, the position first and the time under it.
+    /// Beside the bracket, on the right if it fits there and otherwise on the left, kept clear of the Start and End
+    /// rules (`PlateNote`). The largest size that fits wins; when even the smallest does not fit on one line it is set
+    /// on two, the position first and the time under it.
     private func gapNote(_ mark: PlateGeometry.GapMark) -> some View {
         let text = gapText
         let font = "HelveticaNeue-Bold"
         let left = min(axis.x(mark.aOffset), axis.x(mark.bOffset)) + size / 2
         let right = max(axis.x(mark.aOffset), axis.x(mark.bOffset)) + size / 2
-        let rightRoom = axis.x1 - 12 - (right + 16), leftRoom = left - 16 - (axis.x0 + 12)
-        let onRight = hnWidth(text, font, 14, tracking: 0.1) <= rightRoom || rightRoom >= leftRoom
-        let room = max(40, onRight ? rightRoom : leftRoom)
-        var fontSize: CGFloat = 14
-        while fontSize > 11, hnWidth(text, font, fontSize, tracking: 0.1) > room { fontSize -= 0.5 }
-        let lines = hnWidth(text, font, fontSize, tracking: 0.1) <= room
-            ? [text]
-            : (text.components(separatedBy: ", at ").count == 2
-                ? [text.components(separatedBy: ", at ")[0], "at " + text.components(separatedBy: ", at ")[1]] : [text])
-        let width = (lines.map { hnWidth($0, font, fontSize, tracking: 0.1) }.max() ?? 0).rounded(.up) + 2
+        let halves = text.components(separatedBy: ", at ")
+        let twoLines = halves.count == 2 ? [halves[0], "at " + halves[1]] : [text]
+        let sizes = stride(from: CGFloat(14), through: 11, by: -0.5)
+        func width(_ lines: [String], _ fontSize: CGFloat) -> CGFloat {
+            (lines.map { hnWidth($0, font, fontSize, tracking: 0.1) }.max() ?? 0).rounded(.up) + 2
+        }
+        func spot(_ lines: [String], _ fontSize: CGFloat, _ side: PlateNote.Side) -> CGFloat? {
+            PlateNote.place(
+                side: side, width: Double(width(lines, fontSize)), bracketLeft: Double(left), bracketRight: Double(right),
+                rules: [Double(axis.x0), Double(axis.x1)], bounds: Double(axis.x0)...Double(page.grid.right)
+            ).map { CGFloat($0) }
+        }
+        var chosen: (lines: [String], fontSize: CGFloat, x: CGFloat)?
+        search: for lines in [[text], twoLines] {
+            for fontSize in sizes {
+                for side in [PlateNote.Side.right, .left] {
+                    if let x = spot(lines, fontSize, side) {
+                        chosen = (lines, fontSize, x)
+                        break search
+                    }
+                }
+            }
+        }
+        let note = chosen ?? (twoLines, 11, max(axis.x0 + PlateNote.clearance, left - PlateNote.bracketGap - width(twoLines, 11)))
+        let boxWidth = width(note.lines, note.fontSize)
         return ZStack(alignment: .topLeading) {
-            ForEach(lines.indices, id: \.self) { row in
+            ForEach(note.lines.indices, id: \.self) { row in
                 cap(
-                    lines[row], HN.n("Bold", fontSize), size: fontSize, color: theme.accent,
-                    x: onRight ? right + 16 : left - 16 - width,
-                    base: layout.mid + 5 + (lines.count == 2 ? (row == 0 ? -9 : 9) : 0), tracking: 0.1, width: width,
-                    trailing: !onRight)
+                    note.lines[row], HN.n("Bold", note.fontSize), size: note.fontSize, color: theme.accent, x: note.x,
+                    base: layout.mid + 5 + (note.lines.count == 2 ? (row == 0 ? -9 : 9) : 0), tracking: 0.1, width: boxWidth)
             }
         }
         .accessibilityHidden(true)

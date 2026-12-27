@@ -18,7 +18,7 @@ struct BenchView: View {
 
     var body: some View {
         let grid = page.grid
-        let layout = BenchLayout(height: page.height, limit: model.draft.mode == .limit)
+        let layout = BenchLayout(height: page.height)
         let analysis = cache.analysis(for: model.draft)
         Surface {
             if model.openedOnExample && !edited { hint(grid, layout) }
@@ -69,25 +69,6 @@ struct BenchView: View {
             : "Paste a spec, like cubic-bezier(0.4, 0, 0.2, 1) 300ms"
     }
 
-    /// `note` on one line at 12 pt if it fits, else on two at the largest size from 12 down to 11 that holds it.
-    private static func noteLines(_ note: String, avail: CGFloat) -> (CGFloat, [String]) {
-        if textWidth(note, nsMono(12)) <= avail { return (12, [note]) }
-        var size: CGFloat = 12
-        while size >= 11 {
-            let words = note.split(separator: " ").map(String.init)
-            var first = ""
-            for word in words {
-                let next = first.isEmpty ? word : first + " " + word
-                if textWidth(next, nsMono(size)) > avail { break }
-                first = next
-            }
-            let second = String(note.dropFirst(first.count)).trimmingCharacters(in: .whitespaces)
-            if !first.isEmpty, textWidth(second, nsMono(size)) <= avail { return (size, [first, second]) }
-            size -= 0.5
-        }
-        return (11, [note])
-    }
-
     /// The prompts under two empty fields share one size, the one the longer needs, so they read as a pair.
     private func promptSize(_ grid: Grid) -> CGFloat {
         let letters = model.draft.mode == .tell ? ["A", "B"] : ["A"]
@@ -125,15 +106,11 @@ struct BenchView: View {
                         return "dimension-\(next == 0 ? "duration" : "bounce")"
                     })
             }
-            let note = "Uses spec A only. Each round plays it twice, once with the \(model.draft.limitDimension == .duration ? "duration" : "bounce") changed."
-            // On the spec column, as the lines under spec A are, and 16 pt clear of the rule under the specs. It takes a
-            // second line where one would not fit at 11 pt or more.
-            let (noteSize, noteLines) = Self.noteLines(note, avail: grid.right - x)
-            ForEach(noteLines.indices, id: \.self) { index in
-                cap(
-                    noteLines[index], mono(noteSize), size: noteSize, color: theme.ink, x: x,
-                    base: 199 - up + CGFloat(index) * 13)
-            }
+            // On the spec column, as the lines under spec A are. The slot is the same height in both modes, so the rule
+            // under the specs and everything below it stay where they are when the test is switched.
+            let note = "Spec A only, played twice, one play changed."
+            let size = fitMono(note, size: 12, avail: grid.right - x, floor: 11)
+            cap(note, mono(size), size: size, color: theme.mute, x: x, base: 199 - up)
         }
     }
 
@@ -184,9 +161,10 @@ struct BenchView: View {
 
     private func sentence(_ grid: Grid, _ layout: BenchLayout) -> some View {
         let limit = model.draft.mode == .limit
-        let first = limit ? "You will see A twice, one of them altered." : "You will see A, B and an unlabelled X."
-        let second = limit
-            ? "Say which was \(model.draft.limitDimension == .duration ? "quicker" : "bouncier")." : "Say which one X was."
+        // Limit's two lines are the full sentence cut where it breaks; a third line for "Say which was quicker." has
+        // no room at the compact height, and the test screen asks the question itself.
+        let first = limit ? "You will see two plays, A and B." : "You will see A, B and an unlabelled X."
+        let second = limit ? "Both are your spec, one of them altered." : "Say which one X was."
         // Begin starts at column 7, so the sentence keeps columns 1 to 6 and a narrow window sets it smaller.
         let avail = grid.x(7) - grid.x(1) - 24
         var size: CGFloat = 32

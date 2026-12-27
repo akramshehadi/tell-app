@@ -22,7 +22,7 @@ enum HelpContent {
             "The line under the rounds says it in plain words, such as: pure guessing does this well 3 times in 1,000.",
         ]),
         Section(title: "Reading the plate", paragraphs: [
-            "After a blind test the plate draws A and B as exposures: one picture of the object at every moment the display showed it, in equal steps of time. The note beside Exposures gives the step.",
+            "After a blind test the plate draws A and B as exposures: one picture of the object in equal steps of time. The note beside Exposures gives the step.",
             "Where the pictures bunch together the motion was slow, and where they spread apart it was fast. The bracket marks the moment the two animations were furthest apart, and how far that was, in points and as a share of the travel.",
         ]),
         Section(title: "Limit", paragraphs: [

@@ -194,3 +194,27 @@ Also decided here. A spec that does not fit its field is set smaller, down to 11
 - **The Limit caption reads "the smallest you can feel".** The longer "the smallest change you can feel" wrapped at 860 pt. One wording at every size beats a size-dependent one. Help keeps the full sentence.
 - **A pair of side-by-side buttons shares one label size.** "End test" and "Keep going" each fitted their own width, so they came out at different sizes. The pair now takes the smaller of the two.
 - **Frame timing is reported as measured, not as clean.** Two surveys with the screen locked and other apps busy each found 2 late frames in about 18,400. Two earlier surveys found none. The engine replays any play that had a late frame, so I kept the design and wrote the numbers into the README instead of chasing a quieter run.
+
+## D22. Round 5: the honest verdict, and what I did with it
+
+Two fresh reviewers read the 87 screenshots of `scratch/snap17`. The first-time user understood the app from the Bench alone (85% sure after one screen, 95% after eight), checked every number against the others and found none wrong, and said they would show a friend the card. The designer's verdict was harder. Quoted: "competent with one remarkable idea, not yet remarkable as a whole". The remarkable part is the exposure plate and the card made from it. The weak part is the edge of the app: a note that collides with a rule on one plate, an end-test question that contradicts its own footer, a chart label that wanders, and Limit results at the ceiling and floor that read like leftovers.
+
+The brief says that if the app works but is not remarkable I must say so and redesign or return to Phase 1. I say so here. I did not return to Phase 1, for one reason I can point to. Both reviewers, with no knowledge of each other, named the same thing as the reason to keep the app: the blind test and the plate. Nothing they criticised is the idea. Every flaw is in a place where the idea is not on screen. A new idea would throw away the part that works to fix parts that are cheap to fix.
+
+So round 5 became a repair round on the named flaws (issues 116 to 127) and round 6 must be read by two new reviewers before I may call the app done.
+
+Decided against, with reasons:
+
+- **The over-long spec field stays as it is (issue 123).** A spec too long for the field is set smaller, then cut. The designer wants a second line or a scrolling field. A real spec is under 50 characters. The 31-number case is bad input, the line under the field already says what is wrong, and a field that changes height would move the chart.
+- **"Below 0.5%" stays beside "Display 160 Hz".** The user asked how a 2 ms change can be felt on a 6.25 ms frame. It can be: a shorter duration moves the object in every frame, not only the last one. The floor is reached only after eight right answers in a row, and the screen says so.
+- **The fourth result action keeps three meanings.** "Make it harder" after a clear result, "Run 24 rounds" after a close one, "New test" after guessing. One slot that offers the next sensible step beats three permanent buttons of which two are wrong.
+- **Captions stay in SF Mono.** The designer would set prose in Helvetica and keep mono for numbers. The Exam direction (D11) uses mono for everything an examiner would type. Changing it now would change every screen for a taste call that one of two reviewers made.
+- **No on-screen hint for Command-Z.** Undo is where a Mac user looks for it, in the Edit menu, and Help lists it. The test screen already carries four key hints.
+- **Selection in the Logbook stays two rules (D-line from round 3), but drawn over the row.** The rules had changed the row's height and were too heavy in dark. The idea was sound and the drawing was wrong.
+
+## D23. Round 5 fixes: two places where the build differs from my brief
+
+I briefed an implementer on issues 116 to 127 and checked the result myself (build, 246 tests, 90 snapshots in `scratch/snap19`). Two things came back different from what I asked for. I keep both.
+
+- **The Limit statement on the Bench is two lines and no longer says "Say which was quicker."** It reads "You will see two plays, A and B." and "Both are your spec, one of them altered." A third line does not fit at 860 by 640 without moving Begin, and the test screen asks the question itself in 44 pt ("Which was quicker?" or "Which was bouncier?"). The Bench line now says what will be shown, the test screen says what to answer.
+- **The Limit note sits above the rule, in the B column.** "Spec A only, played twice, one play changed." stands under the Duration and Bounce choices, where spec B's readout stands in a blind test. That keeps the rule under the specs at the same height in both modes, which was the point of issue 119. `LayoutReport` now fails a snapshot run if the two rules differ.

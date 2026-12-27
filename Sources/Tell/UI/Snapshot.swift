@@ -29,12 +29,17 @@ enum Snapshot {
         _ = AppModel()   // writes the settings, so later models are not on a first launch
         writeCards(into: url)
         var report: [LayoutReport.Entry] = []
+        var rules: [String: CGFloat] = [:]
         for shot in shots() {
             guard let (png, marks) = render(shot) else { print("failed", shot.name); continue }
             try? png.write(to: url.appendingPathComponent("\(shot.name).png"))
             report.append(LayoutReport.entry(name: shot.name, size: shot.size, gridded: shot.view == nil, marks: marks))
+            if shot.name.hasPrefix("bench-"), let y = LayoutReport.benchRuleY(marks: marks, size: shot.size) { rules[shot.name] = y }
             print("wrote", shot.name)
         }
+        LayoutReport.matchRules(
+            rules, pairs: [("bench-light", "bench-limit-light"), ("bench-small", "bench-limit-small"), ("bench-large", "bench-limit-large")],
+            into: &report)
         let problems = LayoutReport.write(report, to: url.appendingPathComponent("layout-report.json"))
         print("layout problems", problems)
         exit(0)

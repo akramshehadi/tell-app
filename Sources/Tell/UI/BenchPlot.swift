@@ -31,11 +31,12 @@ struct BenchPlot: View {
         let x0 = grid.margin, x1 = grid.right
         let X: (Double) -> CGFloat = { t in x0 + CGFloat(t / scale.tMax) * (x1 - x0) }
         let Y: (Double) -> CGFloat = { p in yB - CGFloat((p - scale.pMin) / (scale.pMax - scale.pMin)) * (yB - yT) }
+        let gapLabel = placeGapLabel(X: X, Y: Y)
         Surface {
             rect(grid.margin, layout.ruleTop, grid.content, 1, theme.ink)
             label(mode == .tell ? "Both motions" : "This motion", theme, x: grid.x(1), base: layout.ruleTop + 22, size: 10, color: theme.ink, bold: true)
             label("Progress against time", theme, x: grid.x(3), base: layout.ruleTop + 22, size: 10)
-            legend(grid)
+            legend(grid, headerNote: headerNote(gapLabel))
             canvas { context, _ in
                 for tick in scale.ticks {
                     let x = X(tick)
@@ -76,43 +77,66 @@ struct BenchPlot: View {
                 }
             }
             ticks(scale: scale, X: X, Y: Y)
-            if showsB, let a, let b, let gap, gap.time <= scale.tMax { gapLabel(gap, a, b, X: X, Y: Y) }
+            if let gapLabel, let box = gapLabel.box {
+                cap(
+                    gapLabel.words, HN.n("Bold", Self.gapLabelSize), size: Self.gapLabelSize, color: theme.accent, x: box.x,
+                    base: box.y + Self.gapLabelSize * 0.714
+                ).accessibilityHidden(true)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(description)
     }
 
-    /// "Furthest apart" goes beside the bracket on free ground: its paper backing hides the gridlines under it and
-    /// never reaches a curve, the bracket's drop line or an axis label.
-    private func gapLabel(
-        _ gap: Gap, _ a: MotionSpec, _ b: MotionSpec, X: (Double) -> CGFloat, Y: (Double) -> CGFloat
-    ) -> some View {
-        let words = String(format: "Furthest apart: %.1f%% of the travel at %d ms", gap.maxDifference * 100, Int((gap.time * 1000).rounded()))
-        let gx = X(gap.time)
-        let ya = Y(a.progress(at: gap.time)), yb = Y(b.progress(at: gap.time))
-        let grid = page.grid
-        var obstacles: [CGRect] = [
-            CGRect(x: gx - 8, y: min(ya, yb) - 4, width: 16, height: layout.plotBottom - min(ya, yb) + 4),
-            CGRect(x: grid.margin, y: Y(1) - 18, width: 30, height: 24),
-        ]
-        if scale.pMin < 0 { obstacles.append(CGRect(x: grid.right - 40, y: Y(0) - 18, width: 40, height: 24)) }
-        let plot = CGRect(x: grid.margin, y: layout.plotTop, width: grid.content, height: layout.plotBottom - layout.plotTop)
-        let curves = [a, b].map { spec in
-            (0...ChartScale.samples).map { step -> CGPoint in
-                let t = scale.tMax * Double(step) / Double(ChartScale.samples)
-                return CGPoint(x: X(t), y: Y(spec.progress(at: t)))
-            }
-        }
-        let placed = GapLabelPlacer.place(
-            words: words, plot: plot, curves: curves, obstacles: obstacles, bracket: (gx, min(ya, yb), max(ya, yb)))
-        return Surface {
-            rect(placed.backing.minX, placed.backing.minY, placed.backing.width, placed.backing.height, theme.bg)
-            cap(words, HN.n("Bold", placed.size), size: placed.size, color: theme.accent, x: placed.origin.x, base: placed.base)
-        }
-        .accessibilityHidden(true)
+    private static let gapLabelSize: CGFloat = 12
+
+    /// The "Furthest apart" sentence and the box it stands in on the plot, nil when it has none and is said on the
+    /// header line. Nil itself when there is no gap to speak of.
+    private struct GapLabel {
+        let words: String
+        let box: GapLabelPlacement.Box?
     }
 
-    private func legend(_ grid: Grid) -> some View {
+    private func placeGapLabel(X: (Double) -> CGFloat, Y: (Double) -> CGFloat) -> GapLabel? {
+        guard showsB, let a, let b, let gap, gap.time <= scale.tMax else { return nil }
+        let words = String(format: "Furthest apart: %.1f%% of the travel at %d ms", gap.maxDifference * 100, Int((gap.time * 1000).rounded()))
+        let grid = page.grid
+        let size = Self.gapLabelSize
+        let width = textWidth(words, NSFont(name: "HelveticaNeue-Bold", size: size) ?? .boldSystemFont(ofSize: size)).rounded(.up) + 2
+        let ya = Y(a.progress(at: gap.time)), yb = Y(b.progress(at: gap.time))
+        let plot = GapLabelPlacement.Box(
+            x: Double(grid.margin), y: Double(layout.plotTop), width: Double(grid.content), height: Double(layout.plotBottom - layout.plotTop))
+        func line(_ spec: MotionSpec) -> [(x: Double, y: Double)] {
+            (0...ChartScale.samples).map { step in
+                let t = scale.tMax * Double(step) / Double(ChartScale.samples)
+                return (Double(X(t)), Double(Y(spec.progress(at: t))))
+            }
+        }
+        let levels = [Y(1)] + (scale.pMin < 0 ? [Y(0)] : []) + [layout.plotBottom]
+        let mono = nsMono(9.5)
+        let capHeight = 9.5 * 0.714
+        var labels = [GapLabelPlacement.Box(
+            x: Double(grid.margin + 4), y: Double(Y(1) - 6 - capHeight), width: Double(textWidth("1.0", mono)), height: Double(capHeight))]
+        if scale.pMin < 0 {
+            let zero = textWidth("0", mono)
+            labels.append(GapLabelPlacement.Box(
+                x: Double(grid.right - zero), y: Double(Y(0) - 6 - capHeight), width: Double(zero), height: Double(capHeight)))
+        }
+        let box = GapLabelPlacement.place(
+            size: (Double(width), Double(size * 0.714 + size * 0.22)), plot: plot, dropX: Double(X(gap.time)),
+            gapTop: Double(min(ya, yb)), gapBottom: Double(max(ya, yb)), levels: levels.map(Double.init), avoiding: labels,
+            curves: [line(a), line(b)])
+        return GapLabel(words: words, box: box)
+    }
+
+    /// What the header line says: why a curve is missing, or the gap sentence when the plot has no clear ground for it.
+    private func headerNote(_ gapLabel: GapLabel?) -> (text: String, color: Color)? {
+        if let missingNote { return (missingNote, theme.mute) }
+        if let gapLabel, gapLabel.box == nil { return (gapLabel.words, theme.accent) }
+        return nil
+    }
+
+    private func legend(_ grid: Grid, headerNote: (text: String, color: Color)?) -> some View {
         let y = layout.ruleTop + 18
         return Surface {
             canvas { context, _ in
@@ -123,10 +147,12 @@ struct BenchPlot: View {
                         style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
                 }
             }
-            if let missingNote {
+            if let headerNote {
+                let width = headerNoteWidth(grid)
+                let size = fitMono(headerNote.text, size: 10.5, avail: width, floor: 9.5)
                 cap(
-                    missingNote, mono(10.5), size: 10.5, color: theme.mute, x: grid.right - 149 - 24 - 300,
-                    base: layout.ruleTop + 22, width: 300, trailing: true)
+                    headerNote.text, mono(size), size: size, color: headerNote.color, x: grid.right - 149 - 24 - width,
+                    base: layout.ruleTop + 22, width: width, trailing: true)
                 .accessibilityHidden(true)
             }
             label("A", theme, x: grid.right - 105, base: layout.ruleTop + 22, size: 10, color: a == nil ? theme.mute : theme.ink, bold: true)
@@ -134,6 +160,12 @@ struct BenchPlot: View {
                 label("B", theme, x: grid.right - 9, base: layout.ruleTop + 22, size: 10, color: showsB ? theme.ink : theme.mute, bold: true)
             }
         }
+    }
+
+    /// From the end of the "Progress against time" label to the legend.
+    private func headerNoteWidth(_ grid: Grid) -> CGFloat {
+        let title = hnWidth("PROGRESS AGAINST TIME", "HelveticaNeue-Medium", 10, tracking: 1.6)
+        return grid.right - 149 - 24 - (grid.x(3) + title + 24)
     }
 
     private func ticks(scale: ChartScale, X: @escaping (Double) -> CGFloat, Y: @escaping (Double) -> CGFloat) -> some View {
@@ -170,111 +202,5 @@ struct BenchPlot: View {
         return String(
             format: "Progress of both motions against time. Furthest apart at %d milliseconds, %.1f percent of the travel.",
             Int((gap.time * 1000).rounded()), gap.maxDifference * 100)
-    }
-}
-
-/// Finds where the "Furthest apart" label can sit on the chart. It stands on a paper-coloured backing, so a gridline
-/// never runs through it, but the backing must never cover a curve: a place where it would is not free. The places
-/// are tried in order, beside the bracket on the right, on the left, above it to the right and below it to the right,
-/// and then anywhere free, nearest the bracket first.
-enum GapLabelPlacer {
-    private static let cell: CGFloat = 4
-    /// Cells of clearance around a curve or an obstacle.
-    private static let clearance = 1
-    /// How far the backing reaches past the text, and how far the text stands from the bracket.
-    static let padding = CGSize(width: 4, height: 3)
-    private static let reach: CGFloat = 12
-
-    struct Placement {
-        let origin: CGPoint
-        let base: CGFloat
-        let size: CGFloat
-        /// The text's box with its padding: the paper to draw under it.
-        let backing: CGRect
-    }
-
-    static func place(
-        words: String, plot: CGRect, curves: [[CGPoint]], obstacles: [CGRect], bracket: (x: CGFloat, top: CGFloat, bottom: CGFloat)
-    ) -> Placement {
-        let columns = Int(plot.width / cell) + 1, rows = Int(plot.height / cell) + 1
-        var taken = [Bool](repeating: false, count: columns * rows)
-        func mark(_ point: CGPoint) {
-            let column = Int((point.x - plot.minX) / cell), row = Int((point.y - plot.minY) / cell)
-            for dy in -clearance...clearance {
-                for dx in -clearance...clearance {
-                    let c = column + dx, r = row + dy
-                    if (0..<columns).contains(c), (0..<rows).contains(r) { taken[r * columns + c] = true }
-                }
-            }
-        }
-        for curve in curves {
-            for index in curve.indices {
-                guard index > 0 else { mark(curve[0]); continue }
-                let from = curve[index - 1], to = curve[index]
-                let steps = max(1, Int((hypot(to.x - from.x, to.y - from.y) / 2).rounded(.up)))
-                for step in 0...steps {
-                    let f = CGFloat(step) / CGFloat(steps)
-                    mark(CGPoint(x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f))
-                }
-            }
-        }
-        for rect in obstacles {
-            var y = rect.minY
-            while y <= rect.maxY {
-                var x = rect.minX
-                while x <= rect.maxX { mark(CGPoint(x: x, y: y)); x += cell }
-                y += cell
-            }
-        }
-        func free(_ backing: CGRect) -> Bool {
-            guard plot.insetBy(dx: 2, dy: 2).contains(backing) else { return false }
-            let c0 = Int((backing.minX - plot.minX) / cell), c1 = Int((backing.maxX - plot.minX) / cell)
-            let r0 = Int((backing.minY - plot.minY) / cell), r1 = Int((backing.maxY - plot.minY) / cell)
-            for r in r0...r1 {
-                for c in c0...c1 where taken[r * columns + c] { return false }
-            }
-            return true
-        }
-        func backing(of box: CGRect) -> CGRect { box.insetBy(dx: -padding.width, dy: -padding.height) }
-
-        let middle = (bracket.top + bracket.bottom) / 2
-        for size in [13.0, 12.0, 11.0] as [CGFloat] {
-            let width = textWidth(words, NSFont(name: "HelveticaNeue-Bold", size: size) ?? .boldSystemFont(ofSize: size))
-            let height = size * 0.714 + size * 0.25
-            func box(x: CGFloat, y: CGFloat) -> CGRect { CGRect(x: x, y: y, width: width, height: height) }
-            let ordered = [
-                box(x: bracket.x + reach, y: middle - height / 2),
-                box(x: bracket.x - reach - width, y: middle - height / 2),
-                box(x: bracket.x + reach, y: bracket.top - reach / 2 - height),
-                box(x: bracket.x + reach, y: bracket.bottom + reach / 2),
-            ]
-            if let hit = ordered.first(where: { free(backing(of: $0)) }) {
-                return placement(hit, size: size, backing: backing(of: hit))
-            }
-            var best: (cost: CGFloat, box: CGRect)?
-            var y = plot.minY + 4
-            while y + height <= plot.maxY - 2 {
-                var x = plot.minX + 2
-                while x + width <= plot.maxX - 2 {
-                    let candidate = box(x: x, y: y)
-                    if free(backing(of: candidate)) {
-                        let cost = abs(candidate.midX - bracket.x) + abs(candidate.midY - middle) * 1.5
-                        if best == nil || cost < best!.cost { best = (cost, candidate) }
-                    }
-                    x += 6
-                }
-                y += 4
-            }
-            if let best { return placement(best.box, size: size, backing: backing(of: best.box)) }
-        }
-        // Nowhere is clear: above the plot's top edge, where nothing is ever drawn.
-        let size: CGFloat = 11
-        let origin = CGPoint(x: plot.minX, y: plot.minY - 6 - size * 0.714)
-        let box = CGRect(x: origin.x, y: origin.y, width: textWidth(words, NSFont(name: "HelveticaNeue-Bold", size: size) ?? .boldSystemFont(ofSize: size)), height: size)
-        return placement(box, size: size, backing: .zero)
-    }
-
-    private static func placement(_ box: CGRect, size: CGFloat, backing: CGRect) -> Placement {
-        Placement(origin: box.origin, base: box.minY + size * 0.714, size: size, backing: backing)
     }
 }

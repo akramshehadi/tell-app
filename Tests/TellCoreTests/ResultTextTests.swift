@@ -118,7 +118,7 @@ final class ResultTextTests: XCTestCase {
             .contains("Below 0.5% in duration. You were right at every size this test can make. At 300 ms, 0.5% is 2 ms. The last rounds were at the smallest change Tell can make."))
         let ceiling = LimitResult(threshold: 1, dimension: .duration, trials: 40, reversals: 0, hitCeiling: true, hitFloor: false)
         XCTAssertTrue(ResultText.limit(ceiling, reference: reference, refreshRate: 60)
-            .contains("Not felt at 100% in duration. Even double the duration went unnoticed. Try a longer animation, or run the blind test on two specs you believe differ. The last rounds were at the largest change Tell can make."))
+            .contains("Not felt at 100% in duration. Even double the duration went unnoticed. Try a longer animation. The last rounds were at the largest change Tell can make."))
         let bounceCeiling = LimitResult(threshold: 0.75, dimension: .bounce, trials: 40, reversals: 0, hitCeiling: true, hitFloor: false)
         XCTAssertTrue(ResultText.limit(bounceCeiling, reference: .spring(response: 0.3, dampingRatio: 0.8), refreshRate: 60)
             .contains("Not felt at 75% in bounce."))

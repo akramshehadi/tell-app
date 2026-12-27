@@ -24,6 +24,15 @@ struct StaircasePlot: View {
         showsThreshold && abs(y - thresholdY) <= 20
     }
 
+    /// Clear space kept between the plot's frame and the highest and lowest level, over the scale's own half step, so a run
+    /// at the ceiling does not touch the top of the plot and one at the floor does not run into the axis.
+    static let headroom: CGFloat = 8
+
+    /// A gridline a step of the run sits on is not stroked, so the step does not read as part of the grid.
+    private func underStep(_ value: Double) -> Bool {
+        result.deltas.contains { abs($0 - value) <= value * 1e-9 }
+    }
+
     var body: some View {
         let grid = page.grid
         let scale = StaircaseScale(deltas: result.deltas, threshold: result.threshold)
@@ -31,7 +40,7 @@ struct StaircasePlot: View {
         let yT = layout.plotTop, yB = layout.plotBottom
         let n = max(result.deltas.count, 1)
         let step = (px1 - px0) / CGFloat(n)
-        let y: (Double) -> CGFloat = { yB - CGFloat(scale.position($0)) * (yB - yT) }
+        let y: (Double) -> CGFloat = { yB - Self.headroom - CGFloat(scale.position($0)) * (yB - yT - 2 * Self.headroom) }
         let thresholdY = y(result.threshold)
         let labelled = Set(StaircaseScale.labelledRounds(count: result.deltas.count))
         let reach = px0 + progress * (px1 - px0)
@@ -42,7 +51,7 @@ struct StaircasePlot: View {
             legend(right: px1)
 
             canvas { ctx, _ in
-                for value in scale.gridlines where !crowdsThreshold(y(value), thresholdY) {
+                for value in scale.gridlines where !crowdsThreshold(y(value), thresholdY) && !underStep(value) {
                     ctx.stroke(seg(grid.margin + 60, y(value), px1, y(value)), with: .color(theme.hair), lineWidth: 1)
                 }
                 ctx.stroke(seg(px0, yB, px1, yB), with: .color(theme.ink), lineWidth: 1)

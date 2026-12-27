@@ -3,7 +3,8 @@ import TellCore
 
 /// One ruled row of the Logbook. The text sits on the grid, flush with the title above it, and nothing is drawn
 /// outside the margins. The selected row is held between two ink rules, 2 pt thick, or 4 pt while the list has
-/// the keyboard focus, and its text stays in full ink.
+/// the keyboard focus, and its text stays in full ink. The rules are centred on the row's edges, so a selected row
+/// is as tall as any other and the distance from rule to rule is the row's own height.
 struct LogbookRow: View {
     static let height: CGFloat = 56
     /// The clear space between the spec column and the count after it.
@@ -56,8 +57,8 @@ struct LogbookRow: View {
         return ZStack(alignment: .topLeading) {
             if selected {
                 let weight: CGFloat = focused ? 4 : 2
-                rect(0, 0, grid.content, weight, theme.ink)
-                rect(0, Self.height - weight, grid.content, weight, theme.ink)
+                rect(0, -weight / 2, grid.content, weight, theme.ink)
+                rect(0, Self.height - weight / 2, grid.content, weight, theme.ink)
             } else if showsRule {
                 rect(0, 0, grid.content, 1, theme.hair)
             }

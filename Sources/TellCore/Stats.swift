@@ -23,6 +23,12 @@ public enum Stats {
         return min(sum, 1)
     }
 
+    /// P(X <= correct) for X ~ Binomial(n, 0.5): the chance of guessing this badly or worse.
+    public static func binomialLowerTail(correct: Int, of n: Int) -> Double {
+        if correct < 0 { return 0 }
+        return binomialTail(correct: n - correct, of: n)
+    }
+
     public static func formatP(_ p: Double) -> String {
         let value = p.isFinite ? min(max(p, 0), 1) : 1
         if value < 0.001 { return "< 0.001" }

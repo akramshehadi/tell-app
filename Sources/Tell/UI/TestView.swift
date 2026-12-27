@@ -133,16 +133,15 @@ struct TestView: View {
                 .accessibilityAddTraits(.isHeader)
             cap(
                 "Answers so far are discarded.", mono(12), size: 12, color: theme.ink, x: grid.x(1), base: layout.captionBase)
-            let escape = "\u{238B}"
             let pair = min(
                 AnswerControl.fittedSize("End test", arrow: "E", w: grid.w(3)),
-                AnswerControl.fittedSize("Keep going", arrow: escape, w: grid.w(3)))
+                AnswerControl.fittedSize("Keep going", arrow: "Esc", w: grid.w(3)))
             AnswerControl(
                 id: "end", text: "End test", arrow: "E", x: grid.x(7), y: layout.answersY, w: grid.w(3), enabled: true,
                 hint: "Discards the answers so far and returns to the Bench.", textSize: pair, focus: $focus, action: model.endTest)
             AnswerControl(
-                id: "keep", text: "Keep going", arrow: escape, x: grid.x(10), y: layout.answersY, w: grid.w(3), enabled: true,
-                hint: "Returns to the test.", textSize: pair, focus: $focus, action: model.keepGoing)
+                id: "keep", text: "Keep going", arrow: "Esc", x: grid.x(10), y: layout.answersY, w: grid.w(3), enabled: true,
+                hint: "Returns to the test.", emphasis: true, textSize: pair, focus: $focus, action: model.keepGoing)
             cap("Press E", mono(10.5), size: 10.5, color: theme.mute, x: grid.x(7), base: layout.captionBase)
             cap("Escape or Return", mono(10.5), size: 10.5, color: theme.mute, x: grid.x(10), base: layout.captionBase)
         }
@@ -153,32 +152,35 @@ struct TestView: View {
 
     private static let footerTracking: CGFloat = 1.6
     private static let ends = "  \u{00B7}  Esc ends the test"
+    /// While the question is up, Escape keeps going and E ends the test.
+    private static let endsWhileAsking = "  \u{00B7}  E ends the test  \u{00B7}  Esc keeps going"
 
     /// The room the note has on the right of the footer, with the widest the round count on the left can be.
-    private func footerAvail(_ grid: Grid, round: String) -> CGFloat {
+    private func footerAvail(_ grid: Grid, round: String, ends: String) -> CGFloat {
         let leftWidth = hnWidth(round.uppercased(), "HelveticaNeue-Bold", 10.5, tracking: Self.footerTracking)
-            + hnWidth(Self.ends.uppercased(), "HelveticaNeue-Medium", 10.5, tracking: Self.footerTracking)
+            + hnWidth(ends.uppercased(), "HelveticaNeue-Medium", 10.5, tracking: Self.footerTracking)
         return grid.right - grid.x(1) - leftWidth - 24
     }
 
     /// The Limit note stays whole and legible: where one line would set it below 9.5 pt, it takes two. Decided on the
-    /// widest round count, so the layout does not move as the rounds go by.
+    /// widest round count and the longer left-hand text, so the layout does not move as the rounds go by or the
+    /// question comes up.
     private func footerLines(_ grid: Grid, limit: Bool) -> Int {
         guard limit else { return 1 }
-        let widest = "Round \(LimitSession.maxTrials)  \u{00B7}  Turn \(LimitSession.maxReversals) of \(LimitSession.maxReversals)"
-        let avail = footerAvail(grid, round: widest)
+        let widest = "Round \(LimitSession.maxTrials)  \u{00B7}  \(LimitSession.maxReversals) of \(LimitSession.maxReversals) turns"
+        let avail = footerAvail(grid, round: widest, ends: Self.endsWhileAsking)
         return textWidth(LimitText.turnNote, nsMono(9.5)) <= avail ? 1 : 2
     }
 
     private func footer(_ grid: Grid, _ layout: TestLayout, limit: Bool) -> some View {
         let rounds = model.tell?.rounds ?? model.draft.rounds
-        let round = limit ? "Round \(limitAnswered + 1)  \u{00B7}  Turn \(model.limit?.reversals ?? 0) of \(LimitSession.maxReversals)"
+        let round = limit ? "Round \(limitAnswered + 1)  \u{00B7}  \(model.limit?.reversals ?? 0) of \(LimitSession.maxReversals) turns"
             : "Round \(min((model.tell?.currentIndex ?? 0) + 1, rounds)) of \(rounds)"
-        let tracking = Self.footerTracking, ends = Self.ends
+        let tracking = Self.footerTracking, ends = model.confirmingEnd ? Self.endsWhileAsking : Self.ends
         let twoLines = footerLines(grid, limit: limit) == 2
         let right = limit ? LimitText.turnNote : "Nothing is marked right or wrong until the end."
         // The sentence on the right survives a narrow window by setting smaller, never by being dropped.
-        let avail = footerAvail(grid, round: round)
+        let avail = footerAvail(grid, round: round, ends: ends)
         let rightLines = twoLines ? LimitText.turnNoteLines : [right]
         let size = rightLines.map { fitMono($0, size: 10.5, avail: avail, floor: 8.5) }.min() ?? 10.5
         return Surface {
@@ -193,6 +195,7 @@ struct TestView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(round). Escape ends the test. \(right)")
+        .accessibilityLabel(
+            "\(round). \(model.confirmingEnd ? "E ends the test. Escape keeps going." : "Escape ends the test.") \(right)")
     }
 }

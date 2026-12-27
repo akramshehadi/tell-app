@@ -23,11 +23,7 @@ struct BenchLayout {
     /// Nil when there is no room for the footnote.
     let footnoteBase: CGFloat?
 
-    /// Limit's note under the two tabs needs 21 pt more between the tabs and the plot's rule, which the plot gives up.
-    static let limitNoteDrop: CGFloat = 21
-
-    init(height h: CGFloat, limit: Bool = false) {
-        let drop = limit ? Self.limitNoteDrop : 0
+    init(height h: CGFloat) {
         let s = max(0, min(1, (h - 540) / 200))
         func v(_ compact: CGFloat, _ design: CGFloat) -> CGFloat { lerp(compact, design, s) }
 
@@ -46,15 +42,14 @@ struct BenchLayout {
         } else {
             plot = min(Self.plotIdeal, room)
         }
-        plot -= drop
         var up: CGFloat = 0
         if plot < Self.plotMin {
             up = min(30, Self.plotMin - plot)
             plot = max(64, plot + up)
         }
         lift = up
-        ruleTop = 210 + drop - up
-        plotTop = Self.designPlotTop + drop - up
+        ruleTop = 210 - up
+        plotTop = Self.designPlotTop - up
         plotBottom = plotTop + plot
         choiceLabelBase = plotBottom + labelOffset
         tabsY = plotBottom + tabsOffset

@@ -119,7 +119,8 @@ struct LetterCell: View {
     }
 }
 
-/// One answer: an outlined button with its text and arrow. Disabled is the same shape at 30% ink.
+/// One answer: an outlined button with its text and arrow. Disabled is the same shape at 30% ink. `emphasis` is the
+/// default choice of a pair, drawn as an ink tile.
 struct AnswerControl: View {
     @Environment(\.theme) private var theme
 
@@ -135,20 +136,36 @@ struct AnswerControl: View {
     let focus: FocusID
     let action: () -> Void
 
+    /// A one-letter arrow keeps its 26 pt; a key name such as Esc is set no larger than the text beside it.
+    static func arrowSize(_ arrow: String, text size: CGFloat) -> CGFloat {
+        arrow.count > 1 ? min(26, size) : 26
+    }
+
     /// The text gives way to the arrow at the right before it can run into it.
     static func fittedSize(_ text: String, arrow: String, w: CGFloat) -> CGFloat {
-        let room = w - 22 - 12 - 22 - hnWidth(arrow, "HelveticaNeue-Medium", 26)
-        let wide = hnWidth(text, "HelveticaNeue-Bold", 28, tracking: -0.5)
-        return wide > room ? max(16, (28 * room / wide).rounded(.down)) : 28
+        var size: CGFloat = 28
+        while size > 16 {
+            let room = w - 22 - 12 - 22 - hnWidth(arrow, "HelveticaNeue-Medium", arrowSize(arrow, text: size))
+            if hnWidth(text, "HelveticaNeue-Bold", size, tracking: -0.5 * size / 28) <= room { break }
+            size -= 1
+        }
+        return size
     }
 
     var body: some View {
         let color = enabled ? theme.ink : theme.ink.opacity(0.3)
+        // The stronger treatment is the inverted tile of a playing letter: ink fill, paper text.
+        let ink = emphasis ? theme.onInk : color
         PlacedButton(id: id, x: x, y: y, w: w, h: 64, enabled: enabled, label: text, hint: hint, focus: focus, action: action) {
-            frameRect(0, 0, w, 64, color, enabled ? 2 : 1)
+            if emphasis {
+                rect(0, 0, w, 64, theme.ink)
+            } else {
+                frameRect(0, 0, w, 64, color, enabled ? 2 : 1)
+            }
             let size = textSize ?? Self.fittedSize(text, arrow: arrow, w: w)
-            cap(withX(text, theme, color).font(HN.f("Bold", size)).tracking(-0.5 * size / 28), size: size, x: 22, base: 44)
-            cap(arrow, HN.f("Medium", 26), size: 26, color: color, x: 0, base: 44, width: w - 22, trailing: true)
+            cap(withX(text, theme, ink).font(HN.f("Bold", size)).tracking(-0.5 * size / 28), size: size, x: 22, base: 44)
+            let arrowSize = Self.arrowSize(arrow, text: size)
+            cap(arrow, HN.f("Medium", arrowSize), size: arrowSize, color: ink, x: 0, base: 44, width: w - 22, trailing: true)
         }
     }
 }

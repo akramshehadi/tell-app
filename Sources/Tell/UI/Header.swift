@@ -19,12 +19,13 @@ struct Header: View {
         Surface {
             rect(grid.margin, 26, grid.content, 2, theme.ink)
             label("Tell", theme, x: grid.x(1), base: 49, size: 11, color: theme.ink, bold: true)
-            label(section(grid), theme, x: grid.x(5), base: 49, size: 11, color: theme.ink)
+            let title = section(grid)
+            label(title, theme, x: grid.x(5), base: 49, size: 11, color: theme.ink)
             if model.screen == .bench {
                 examples(grid)
             } else if let echo {
                 let avail = grid.right - Self.slotWidth - 24 - grid.x(8)
-                if echoWidth(echo) <= avail {
+                if echoWidth(echo) <= avail && Self.width(title) + 24 <= grid.x(8) - grid.x(5) {
                     label(echo, theme, x: grid.x(8), base: 49, size: 11)
                 }
             }
@@ -71,8 +72,10 @@ struct Header: View {
 
     /// The two tests share one rule for dropping their summary: the longer of the two summaries decides for both,
     /// so the window width where the text disappears is the same going from one test to the other.
+    private static func width(_ text: String) -> CGFloat { hnWidth(text.uppercased(), "HelveticaNeue-Medium", 11, tracking: 1.6) }
+
     private func echoWidth(_ echo: String) -> CGFloat {
-        func width(_ text: String) -> CGFloat { hnWidth(text.uppercased(), "HelveticaNeue-Medium", 11, tracking: 1.6) }
+        func width(_ text: String) -> CGFloat { Self.width(text) }
         guard model.screen.isTest else { return width(echo) }
         let dot = "  \u{00B7}  "
         let stimulus = model.draft.stimulus.rawValue.capitalized
@@ -99,7 +102,11 @@ struct Header: View {
     private func section(_ grid: Grid) -> String {
         if model.screen.isResult && model.resultKept {
             let kept = "Result  \u{00B7}  Kept in the logbook"
-            if hnWidth(kept.uppercased(), "HelveticaNeue-Medium", 11, tracking: 1.6) <= grid.x(8) - grid.x(5) - 24 { return kept }
+            if Self.width(kept) <= grid.x(8) - grid.x(5) - 24 { return kept }
+        }
+        if let entry = model.openedEntry, model.screen == .logbook {
+            let dated = "Entry  \u{00B7}  \(LogText.dateTime(entry.date))"
+            if Self.width(dated) <= grid.right - Self.slotWidth - 24 - grid.x(5) { return dated }
         }
         return section
     }

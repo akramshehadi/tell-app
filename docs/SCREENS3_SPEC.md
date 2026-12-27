@@ -8,23 +8,23 @@ Where this file and the mockups disagree, this file wins.
 
 - Same stage band as the Tell test. Two letter blocks, A and B, with `PLAY A [A]` and `PLAY B [B]`. No X. No vermilion letter: here vermilion marks only the current round stroke.
 - Question `Which was quicker?` (or `Which was bouncier?` for the bounce dimension). Answer buttons `A ←` with `A was quicker` under it and `B →` with `B was quicker`. Until both have been played once they are outlined at 30% ink with `Play both first.`.
-- Progress: one stroke per answered round, growing to the right, the current one vermilion. Reversal rounds get a small dot above their stroke only after the test has ended (on the result), never during it. Label: `ROUND 9 · REVERSAL 3 OF 8`. Right side: `Nothing is marked right or wrong.`
+- Progress: one stroke per answered round, growing to the right, the current one vermilion. Reversal rounds get a small dot above their stroke only after the test has ended (on the result), never during it. Label: `ROUND 9 · 1 OF 8 TURNS`; while the end-test question is up the footer reads `ROUND 9 · 1 OF 8 TURNS · E ENDS THE TEST · ESC KEEPS GOING`, and `Keep going` (with an `Esc` key name set like the `E` of `End test`) is the stronger ink tile. Right side: `Nothing is marked right or wrong.`
 - The inline end-test confirmation, Cmd-Z step back if the model supports it (hide the menu item if not), late-frame notice and sounds behave as in the Tell test.
 
 ## Limit result (`limit-result-light.png`)
 
 - Headline in the same display style as the verdict, sized to fit one line, full stop in vermilion: `You can feel 9%.` Under it in 15 pt: `A 9% change in duration. At 350 ms that is 31 ms.` For bounce: `A 12% change in bounce.` and the second sentence only if TellCore gives a meaningful absolute figure.
-- Floor reached: headline `Below 0.5%.` and the line `You reached the floor of this test. You were still telling them apart at 0.5%.` Ceiling: headline `No limit found.` and the line `This test could not find your limit.` Take numbers from `LimitResult`, never from literals.
-- Ruled table: ROUNDS, REVERSALS, THRESHOLD, IN MILLISECONDS (omit the last for bounce).
+- Floor reached: headline `Below 0.5%.` and the line `You reached the floor of this test. You were still telling them apart at 0.5%.` Ceiling: headline `Not felt at 100%.` and the line `Even double the duration went unnoticed. Try a longer animation.`; when the number of right answers is at or below the 5% lower tail of guessing, headline `Wrong N of M.` and the line `Guessing is rarely this wrong. You may have picked the other play each time. Run it again and choose the quicker play.` (`bouncier` for bounce). The Logbook row and the card take the same headline. Take numbers from `LimitResult`, never from literals.
+- Ruled table: ROUNDS, TURNS, IN MILLISECONDS (`>473 ms` at the ceiling, `<2 ms` at the floor; for bounce the third cell is `Damping`, or `Threshold` at a bound) and SMALLEST TRIED. The staircase keeps 8 pt clear of the plot's top and bottom, and a gridline a step lies exactly on is not stroked.
 - Staircase plot: delta by round on a log scale, a step line in ink, a dot on each reversal, the vermilion threshold line across with its value at the right end. It appears with the same restraint as the reveal: the step line draws left to right over 600 ms, then the threshold line sets and `sound.verdict()` plays. Any key skips. Reduce Motion shows it at once.
 - Actions: `Copy result ⇧⌘C`, `Save card ⌘S`, `Run again ⇧⌘R`, `New test ⌘N`.
 
 ## Logbook (`logbook-light.png`, `logbook-empty-dark.png`)
 
 - Ruled table, newest first: DATE, RESULT (`You can tell.` or `9% duration`), SPEC A, SPEC B (for Limit: the dimension), COUNT (`11 of 12` or `20 rounds`), P. Specs in SF Mono, truncated in the middle. Dates as `26 Dec 2026, 14:05`, relative words only for today and yesterday.
-- One row is selected (inverted: ink row, paper text). Up and Down move the selection, Return or a double click opens the entry as its result screen (final state at once, no sound) with the header context `LOGBOOK · 26 DEC 2026` and Esc returning to the Logbook with the same row selected. The list scrolls with the header row fixed. It must stay smooth with 2,000 entries (use `List` or a lazy stack, not a plain `VStack`).
+- One row is selected (inverted: ink row, paper text). Up and Down move the selection, Return or a double click opens the entry as its result screen (final state at once, no sound) with the header context `ENTRY · 26 DEC 2026, 03:20` (the date in `LogText`'s form; at the narrowest window the section reads just `ENTRY` rather than touch the nav slot) and Esc returning to the Logbook with the same row selected. The list scrolls with the header row fixed. It must stay smooth with 2,000 entries (use `List` or a lazy stack, not a plain `VStack`).
 - Actions row acts on the selected row: `Open ↵`, `Copy result ⇧⌘C`, `Save card ⌘S`, `Run again ⇧⌘R`, `Delete ⌫`. Delete is undoable (Cmd-Z, Shift-Cmd-Z) through the window's undo manager and the selection moves to the next row.
-- Empty state: `No tests yet.` in display Bold, the grey line `Finished tests are kept here, on this Mac.` and one action `New test ⌘N`.
+- Empty state: `No tests yet` in display Bold with a vermilion full stop, the grey line `Finished tests are kept here, on this Mac.` and one action `New test ⌘N`.
 - Corrupt-file and newer-version banners from APP_SPEC use the chrome banner.
 
 ## Save Card

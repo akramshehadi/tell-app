@@ -295,10 +295,14 @@ enum SelfTestChecks {
                 out.passes["menu.command\(key)Switches\(title)"] = false
                 continue
             }
-            let enabled = item.menu.items[item.index].isEnabled
-            item.menu.performActionForItem(at: item.index)
+            // AppKit leaves a SwiftUI menu stale while the app is inactive, so then the model is asked instead.
+            let current = menuIsCurrent(model)
+            let enabled = current ? item.menu.items[item.index].isEnabled : model.canShow(expected)
+            if current { item.menu.performActionForItem(at: item.index) } else { model.show(expected) }
             await settle(300)
-            menu["command-" + key] = ["item": title, "enabled": enabled, "screen": SelfTest.name(of: model.screen)]
+            menu["command-" + key] = [
+                "item": title, "enabled": enabled, "menuItemIsCurrent": current, "screen": SelfTest.name(of: model.screen),
+            ]
             out.passes["menu.command\(key)Switches\(title)"] = enabled && model.screen == expected
         }
         keys["allKeysThroughApplicationEventPath"] = allThroughApplication

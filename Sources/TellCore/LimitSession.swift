@@ -32,10 +32,12 @@ public struct LimitResult: Equatable, Codable, Sendable {
     public let deltas: [Double]
     /// Zero-based indexes into `deltas` of the trials that turned the staircase around.
     public let reversalRounds: [Int]
+    /// How many of the trials were answered rightly. Nil for entries kept before it was recorded.
+    public let rightAnswers: Int?
 
     public init(
         threshold: Double, dimension: LimitDimension, trials: Int, reversals: Int, hitCeiling: Bool, hitFloor: Bool,
-        deltas: [Double] = [], reversalRounds: [Int] = []
+        deltas: [Double] = [], reversalRounds: [Int] = [], rightAnswers: Int? = nil
     ) {
         self.threshold = threshold
         self.dimension = dimension
@@ -45,10 +47,11 @@ public struct LimitResult: Equatable, Codable, Sendable {
         self.hitFloor = hitFloor
         self.deltas = deltas
         self.reversalRounds = reversalRounds
+        self.rightAnswers = rightAnswers
     }
 
     private enum CodingKeys: String, CodingKey {
-        case threshold, dimension, trials, reversals, hitCeiling, hitFloor, deltas, reversalRounds
+        case threshold, dimension, trials, reversals, hitCeiling, hitFloor, deltas, reversalRounds, rightAnswers
     }
 
     public init(from decoder: Decoder) throws {
@@ -61,6 +64,7 @@ public struct LimitResult: Equatable, Codable, Sendable {
         hitFloor = try c.decode(Bool.self, forKey: .hitFloor)
         deltas = try c.decodeIfPresent([Double].self, forKey: .deltas) ?? []
         reversalRounds = try c.decodeIfPresent([Int].self, forKey: .reversalRounds) ?? []
+        rightAnswers = try c.decodeIfPresent(Int.self, forKey: .rightAnswers)
     }
 }
 
@@ -193,6 +197,7 @@ public struct LimitSession: Equatable, Codable, Sendable {
             threshold: threshold, dimension: dimension, trials: trials.count, reversals: reversals,
             hitCeiling: stoppedAt == .ceiling || pinnable && lastDeltas.allSatisfy { $0 >= ceiling * (1 - 1e-9) },
             hitFloor: stoppedAt == .floor || pinnable && lastDeltas.allSatisfy { $0 <= Self.floorDelta * (1 + 1e-9) },
-            deltas: trials.map(\.delta), reversalRounds: reversalRounds)
+            deltas: trials.map(\.delta), reversalRounds: reversalRounds,
+            rightAnswers: trials.filter { $0.isCorrect == true }.count)
     }
 }

@@ -56,13 +56,87 @@ final class LimitTextTests: XCTestCase {
         let summary = LimitText.summary(result(1.0, ceiling: true), reference: curve)
         XCTAssertEqual(summary.outcome, .ceiling)
         XCTAssertEqual(summary.headline, "Not felt at 100%")
-        XCTAssertEqual(
-            summary.detail,
-            "Even double the duration went unnoticed. Try a longer animation, or run the blind test on two specs you believe differ.")
+        XCTAssertEqual(summary.detail, "Even double the duration went unnoticed. Try a longer animation.")
         XCTAssertEqual(summary.stopped, "Ended at the ceiling. You were wrong five times in a row at the largest change Tell can make.")
         XCTAssertNil(summary.millisecondsCell)
         let bounce = LimitText.summary(result(0.75, .bounce, ceiling: true), reference: spring)
         XCTAssertEqual(bounce.headline, "Not felt at 75%")
+        XCTAssertEqual(
+            bounce.detail,
+            "Even the least damped version of A went unnoticed. Try a different spec as A, or run the blind test on two specs you believe differ.")
+    }
+
+    private func ceilingRun(right: Int, of trials: Int, _ dimension: LimitDimension = .duration) -> LimitResult {
+        LimitResult(
+            threshold: dimension == .duration ? 1.0 : 0.75, dimension: dimension, trials: trials, reversals: 3, hitCeiling: true,
+            hitFloor: false, rightAnswers: right)
+    }
+
+    func testACeilingRunThatIsWrongMoreOftenThanGuessingSaysSoAndSuspectsBackwardsAnswers() {
+        let summary = LimitText.summary(ceilingRun(right: 0, of: 8), reference: curve)
+        XCTAssertEqual(summary.outcome, .ceiling)
+        XCTAssertEqual(summary.headline, "Wrong 8 of 8")
+        XCTAssertEqual(
+            summary.detail,
+            "Guessing is rarely this wrong. You may have picked the other play each time. Run it again and choose the quicker play.")
+        let bounce = LimitText.summary(ceilingRun(right: 1, of: 20, .bounce), reference: spring)
+        XCTAssertEqual(bounce.headline, "Wrong 19 of 20")
+        XCTAssertEqual(
+            bounce.detail,
+            "Guessing is rarely this wrong. You may have picked the other play each time. Run it again and choose the bouncier play.")
+    }
+
+    func testTheWrongCountSentenceStartsAtFiveInOneHundredOfGuessingThatBadly() {
+        // P(X <= k) for Binomial(30, 0.5): 9 right is 0.021, 10 right is 0.049, 11 right is 0.100.
+        XCTAssertEqual(LimitText.summary(ceilingRun(right: 9, of: 30), reference: curve).headline, "Wrong 21 of 30")
+        XCTAssertEqual(LimitText.summary(ceilingRun(right: 10, of: 30), reference: curve).headline, "Wrong 20 of 30")
+        XCTAssertEqual(LimitText.summary(ceilingRun(right: 11, of: 30), reference: curve).headline, "Not felt at 100%")
+        XCTAssertEqual(LimitText.summary(ceilingRun(right: 14, of: 30), reference: curve).headline, "Not felt at 100%")
+        // Five of five wrong is 1 in 32; one right in six is 7 in 64.
+        XCTAssertEqual(LimitText.summary(ceilingRun(right: 0, of: 5), reference: curve).headline, "Wrong 5 of 5")
+        XCTAssertEqual(LimitText.summary(ceilingRun(right: 1, of: 6), reference: curve).headline, "Not felt at 100%")
+    }
+
+    func testOnlyACeilingRunWithKnownAnswersTurnsIntoTheWrongCountSentence() {
+        XCTAssertEqual(LimitText.summary(result(1.0, ceiling: true), reference: curve).headline, "Not felt at 100%", "an old entry has no count")
+        let floor = LimitResult(
+            threshold: 0.005, dimension: .duration, trials: 8, reversals: 0, hitCeiling: false, hitFloor: true, rightAnswers: 8)
+        XCTAssertEqual(LimitText.summary(floor, reference: curve).headline, "Below 0.5%")
+        let measured = LimitResult(
+            threshold: 0.089, dimension: .duration, trials: 20, reversals: 8, hitCeiling: false, hitFloor: false, rightAnswers: 3)
+        XCTAssertEqual(LimitText.summary(measured, reference: curve).headline, "You can feel 8.9%")
+    }
+
+    func testTheWrongCountReachesTheLogbookAndTheCard() {
+        let wrong = ceilingRun(right: 0, of: 8)
+        XCTAssertEqual(ResultText.limitHeadline(wrong, reference: curve), "Wrong 8 of 8")
+        XCTAssertTrue(ResultText.limit(wrong, reference: curve, refreshRate: 120).contains("Wrong 8 of 8 in duration."))
+    }
+
+    func testTheRightAnswerCountSurvivesTheLogbookAndOldEntriesDecodeWithout() throws {
+        let kept = ceilingRun(right: 3, of: 8)
+        let decoded = try JSONDecoder().decode(LimitResult.self, from: JSONEncoder().encode(kept))
+        XCTAssertEqual(decoded.rightAnswers, 3)
+        let old = #"{"threshold":1,"dimension":"duration","trials":8,"reversals":0,"hitCeiling":true,"hitFloor":false}"#
+        XCTAssertNil(try JSONDecoder().decode(LimitResult.self, from: Data(old.utf8)).rightAnswers)
+    }
+
+    func testASessionCountsItsRightAnswers() {
+        var rng = SystemRandomNumberGenerator()
+        guard var session = try? LimitSession(reference: curve, dimension: .duration, using: &rng) else { return XCTFail("session") }
+        while let trial = session.current {
+            // The reference is the right pick for duration: answer wrongly every time.
+            session.answer(firstWasMore: trial.variantFirst, using: &rng)
+        }
+        let result = session.result
+        XCTAssertEqual(result?.rightAnswers, 0)
+        XCTAssertEqual(result?.hitCeiling, true)
+    }
+
+    func testLowerTailIsTheChanceOfGuessingThatBadlyOrWorse() {
+        XCTAssertEqual(Stats.binomialLowerTail(correct: 0, of: 8), 1.0 / 256, accuracy: 1e-12)
+        XCTAssertEqual(Stats.binomialLowerTail(correct: 8, of: 8), 1, accuracy: 1e-12)
+        XCTAssertEqual(Stats.binomialLowerTail(correct: 10, of: 30), 0.04936, accuracy: 1e-4)
     }
 
     func testAResultThatRanAllTheRoundsDoesNotClaimToHaveStoppedEarly() {
@@ -171,12 +245,13 @@ final class LimitTextTests: XCTestCase {
 
     func testTheThirdFigureOfADurationTestIsTheChangeInTime() {
         let measured = LimitText.summary(result(0.109), reference: curve)
-        XCTAssertEqual([measured.changeLabel, measured.changeValue, measured.changeUnit], ["In time", "38", " ms"])
+        XCTAssertEqual([measured.changeLabel, measured.changeValue, measured.changeUnit], ["In milliseconds", "38", " ms"])
         XCTAssertTrue(measured.detail.contains("\(measured.changeValue)\(measured.changeUnit) change"), "the table and the sentence give one figure")
         let floor = LimitText.summary(result(0.005, floor: true), reference: curve)
-        XCTAssertEqual([floor.changeLabel, floor.changeValue, floor.changeUnit], ["In time", "<2", " ms"])
+        XCTAssertEqual([floor.changeLabel, floor.changeValue, floor.changeUnit], ["In milliseconds", "<2", " ms"])
         let ceiling = LimitText.summary(result(1.0, ceiling: true), reference: curve)
-        XCTAssertEqual([ceiling.changeLabel, ceiling.changeValue, ceiling.changeUnit], ["In time", "None", ""])
+        XCTAssertEqual([ceiling.changeLabel, ceiling.changeValue, ceiling.changeUnit], ["In milliseconds", ">350", " ms"])
+        XCTAssertEqual([ceiling.thresholdValue, ceiling.thresholdUnit], [">100", "%"])
         let quick = MotionSpec.bezier(x1: 0.4, y1: 0, x2: 0.2, y2: 1, duration: 0.05)
         XCTAssertEqual(LimitText.summary(result(0.005, floor: true), reference: quick).changeValue, "<1")
     }

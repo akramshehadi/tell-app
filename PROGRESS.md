@@ -55,9 +55,14 @@ Round 4 is done and committed (rows 93 to 111 closed, D20 and D21, 226 tests, 87
 
 The self-test and the frame survey hang when the display is asleep. Start `caffeinate -u -d -t 400` in the background first.
 
-1. Round 5: two fresh reviews on a new snapshot set (`scratch/snap18` or later), break and performance checks, fixes through a fresh `implementer`, my own verification, commit. Repeat until one round finds no functional bug and no embarrassing visual flaw.
-2. Deliver: `README.md` exists as a draft and is not committed. It needs a `screenshots/` folder, a recheck of every claim (minimum window is 860x640, frame figures from D21) and the items in `NEEDS_HUMAN.md`. Then a clean-checkout build and launch with `-TellDataDirectory`, and a check against every DELIVER item.
-3. Hand checks owed if the screen unlocks are `NEEDS_HUMAN.md` item 7.
+Round 5 is done and committed (rows 113 to 128 closed or dismissed, D22 and D23, 246 tests, 90 snapshots in `scratch/snap19` with no layout problems, self-test clean on 5,000 entries in `scratch/selftest23.json` and `selftest25.json`). It was not a clean round, so round 6 is required. Row 129 is open: one self-test run crashed inside CoreText, it did not come back in two more runs, and I could not find the cause. It goes in the README.
+
+`scratch/runself.sh <n> <data dir or -> [build dir]` runs a self-test with `caffeinate` and prints the failed checks. An Address Sanitizer build (`dd_asan/`) never gets past its own start-up on this machine, so do not wait for it. Delete `dd_asan/` at the deliver step.
+
+2. Round 6: two fresh reviewers on the new snapshot set. Repeat until one round finds no functional bug and no embarrassing visual flaw.
+3. Deliver: `README.md` exists as a draft and is not committed. It needs a `screenshots/` folder, a recheck of every claim (minimum window is 860x640, frame figures from D21) and the items in `NEEDS_HUMAN.md`. Then a clean-checkout build and launch with `-TellDataDirectory`, and a check against every DELIVER item.
+4. Hand checks owed if the screen unlocks are `NEEDS_HUMAN.md` item 7.
+5. Last, and only after everything above: the user asked on 2026-12-26 to push the repository to `git@github.com:akramshehadi/tell-app.git` with the akramshehadi identity and SSH key. Before pushing, rewrite author and committer on every commit to that identity, so the private address in the local commits is not published. Push `main` only. Never stage `video/`.
 
 ## Known issues
 

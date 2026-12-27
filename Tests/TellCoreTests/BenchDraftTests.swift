@@ -25,9 +25,9 @@ final class BenchDraftTests: XCTestCase {
     }
 
     func testEmptyFieldsAskCalmlyInsteadOfReportingAnError() {
-        XCTAssertEqual(BenchDraft().readiness, .blocked(reason: "Add an animation to A."))
-        XCTAssertEqual(BenchDraft(aText: "  \n ", bText: other).readiness, .blocked(reason: "Add an animation to A."))
-        XCTAssertEqual(BenchDraft(aText: spring).readiness, .blocked(reason: "Add an animation to B."))
+        XCTAssertEqual(BenchDraft().readiness, .blocked(reason: "Paste a spec into A."))
+        XCTAssertEqual(BenchDraft(aText: "  \n ", bText: other).readiness, .blocked(reason: "Paste a spec into A."))
+        XCTAssertEqual(BenchDraft(aText: spring).readiness, .blocked(reason: "Paste a spec into B."))
         XCTAssertEqual(BenchDraft(mode: .limit, aText: spring).readiness, .ready, "Limit has no B to fill")
         XCTAssertTrue(BenchDraft.isEmpty(" \t"))
         XCTAssertFalse(BenchDraft.isEmpty("x"))

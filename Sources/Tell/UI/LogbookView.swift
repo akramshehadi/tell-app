@@ -30,11 +30,13 @@ struct LogbookView: View {
         let base = DisplayLine.base(size: size)
         let noteSize = DisplayLine.subtitleSize(1)
         let noteBase = DisplayLine.subtitleBase(headlineBase: base, size: size, 1)
+        let line = Text("\(Text("No tests yet").foregroundColor(theme.ink))\(Text(".").foregroundColor(theme.accent))")
         return Surface {
             cap(
-                "No tests yet.", HN.f("Bold", size), size: size, color: theme.ink, x: grid.x(1), base: base,
-                tracking: -0.034 * size, lsb: bearing("N", "HelveticaNeue-Bold", size), display: true)
+                line.font(HN.f("Bold", size)).tracking(-0.034 * size), size: size, x: grid.x(1), base: base,
+                lsb: bearing("N", "HelveticaNeue-Bold", size), words: "No tests yet.", display: true)
             .accessibilityAddTraits(.isHeader)
+            .accessibilityLabel("No tests yet.")
             DisplayLine.subtitle(
                 "Finished tests are kept here, on this Mac.", theme: theme, size: noteSize, x: grid.x(1), base: noteBase,
                 width: grid.content, secondary: true)
