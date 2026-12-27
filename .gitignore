@@ -17,3 +17,4 @@ proto/abx-probe/disp
 design/**/bin/
 dd_asan/
 dd_tsan/
+proto/sprout/corpus/

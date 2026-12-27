@@ -231,6 +231,14 @@ The user asked, on 2026-12-26, for the finished repository to be pushed to `git@
 - **The commits are re-authored before the push.** The machine's git settings forbid commits without an explicit identity, so at preflight I set a local name and a private e-mail address to be able to commit at all. Every local commit carried that private address. Publishing it would leak it. Nothing had been pushed, so author and committer on all commits are rewritten to the akramshehadi identity (a GitHub no-reply address) and the local override is removed. The old history stays in a local backup ref that is never pushed.
 - **Only `main` is pushed.** No tags, no backup ref, and the `video/` folder, which is not mine, is never staged.
 
+Three more things were taken out of the history in the same rewrite, because a push is hard to take back.
+
+- **The absolute path of this project folder** in `design/MOCKUP_SPEC.md`. It named the local account. The paths are now relative.
+- **The notes about this Mac's SSH and git configuration** that an earlier version of this entry and of `PROGRESS.md` held. They describe the machine, not the app.
+- **`proto/sprout/corpus/man.txt`**, 2.8 MB of this Mac's manual pages joined into one file. It was the training text for the Sprout prototype, an idea that was not chosen. The text belongs to Apple and to many other authors, so it is not mine to publish. The file stays on disk, git ignores it, and `proto/sprout/train.swift` still finds it there. Any large plain-text file works in its place.
+
+Commit ids cited in the documents and in one commit message were rewritten to the new ids by the same script, so they still resolve. The script is `scratch/scrub.py`, run by `scratch/publish_rewrite.sh`. I ran it on a throwaway clone first and checked the result before touching the real repository: 25 commits, one identity, the same dates and subjects, and no commit whose files or header hold the private address, the home folder path or the configuration notes. The source tree did not change, so the clean-checkout build of D27 still stands for it. The history from before the rewrite is kept in the local ref `refs/backup/pre-publish`. It must never be pushed.
+
 ## D26. Round 6: the stop condition is met, and what I still changed
 
 Two new reviewers read the 90 screenshots of `scratch/snap19`. Neither had seen the app before.
