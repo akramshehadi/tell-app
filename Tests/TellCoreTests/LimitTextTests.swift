@@ -274,8 +274,8 @@ final class LimitTextTests: XCTestCase {
     func testTheTurnNoteSaysWhatEightAndFortyAreFromTheSessionsOwnLimits() {
         XCTAssertEqual(
             LimitText.turnNote,
-            "A turn is a switch between right and wrong. The test ends after \(LimitSession.maxReversals) turns, or \(LimitSession.maxTrials) rounds.")
-        XCTAssertEqual(LimitText.turnNote, "A turn is a switch between right and wrong. The test ends after 8 turns, or 40 rounds.")
+            "A turn is where the staircase changes direction. The test ends after \(LimitSession.maxReversals) turns, or \(LimitSession.maxTrials) rounds.")
+        XCTAssertEqual(LimitText.turnNote, "A turn is where the staircase changes direction. The test ends after 8 turns, or 40 rounds.")
     }
 
     func testTheTurnNoteInTwoLinesIsTheSameNoteSplitAtTheSentence() {

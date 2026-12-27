@@ -78,6 +78,8 @@ struct BenchPlot: View {
             }
             ticks(scale: scale, X: X, Y: Y)
             if let gapLabel, let box = gapLabel.box {
+                // The label stands on a patch of paper, so a gridline that the placement cannot know of never reads through it.
+                rect(box.x - 3, box.y - 2, box.width + 6, box.height + 4, theme.bg)
                 cap(
                     gapLabel.words, HN.n("Bold", Self.gapLabelSize), size: Self.gapLabelSize, color: theme.accent, x: box.x,
                     base: box.y + Self.gapLabelSize * 0.714
@@ -130,13 +132,13 @@ struct BenchPlot: View {
     }
 
     /// What the header line says: why a curve is missing, or the gap sentence when the plot has no clear ground for it.
-    private func headerNote(_ gapLabel: GapLabel?) -> (text: String, color: Color)? {
-        if let missingNote { return (missingNote, theme.mute) }
-        if let gapLabel, gapLabel.box == nil { return (gapLabel.words, theme.accent) }
+    private func headerNote(_ gapLabel: GapLabel?) -> (text: String, color: Color, isGap: Bool)? {
+        if let missingNote { return (missingNote, theme.mute, false) }
+        if let gapLabel, gapLabel.box == nil { return (gapLabel.words, theme.accent, true) }
         return nil
     }
 
-    private func legend(_ grid: Grid, headerNote: (text: String, color: Color)?) -> some View {
+    private func legend(_ grid: Grid, headerNote: (text: String, color: Color, isGap: Bool)?) -> some View {
         let y = layout.ruleTop + 18
         return Surface {
             canvas { context, _ in
@@ -149,11 +151,22 @@ struct BenchPlot: View {
             }
             if let headerNote {
                 let width = headerNoteWidth(grid)
-                let size = fitMono(headerNote.text, size: 10.5, avail: width, floor: 9.5)
-                cap(
-                    headerNote.text, mono(size), size: size, color: headerNote.color, x: grid.right - 149 - 24 - width,
-                    base: layout.ruleTop + 22, width: width, trailing: true)
-                .accessibilityHidden(true)
+                if headerNote.isGap {
+                    let size = stride(from: Self.gapLabelSize, through: 10, by: -0.5).first {
+                        hnWidth(headerNote.text, "HelveticaNeue-Bold", $0) <= width
+                    } ?? 10
+                    let font = NSFont(name: "HelveticaNeue-Bold", size: size) ?? .boldSystemFont(ofSize: size)
+                    cap(
+                        tailTruncated(headerNote.text, font, to: width), HN.n("Bold", size), size: size, color: headerNote.color,
+                        x: grid.right - 149 - 24 - width, base: layout.ruleTop + 22, width: width, trailing: true)
+                    .accessibilityHidden(true)
+                } else {
+                    let size = fitMono(headerNote.text, size: 10.5, avail: width, floor: 9.5)
+                    cap(
+                        headerNote.text, mono(size), size: size, color: headerNote.color, x: grid.right - 149 - 24 - width,
+                        base: layout.ruleTop + 22, width: width, trailing: true)
+                    .accessibilityHidden(true)
+                }
             }
             label("A", theme, x: grid.right - 105, base: layout.ruleTop + 22, size: 10, color: a == nil ? theme.mute : theme.ink, bold: true)
             if mode == .tell {

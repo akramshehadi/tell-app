@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TellCore
 
 // Absolute-position primitives. Screens place everything by its grid column and a y in page space, inside
 // a `Surface`. Everything here is decoration except `cap`, which carries text.
@@ -97,22 +98,16 @@ func keycap(
 }
 
 /// Shortcut hint such as the one at the right of an action: SF Pro, 11 pt medium, 60% ink.
-func shortcutHint(_ string: String, _ theme: Theme, x: CGFloat, base: CGFloat, width: CGFloat) -> some View {
-    cap(string, .system(size: 11, weight: .medium), size: 11, color: theme.mute, x: x, base: base, width: width, trailing: true)
+func shortcutHint(
+    _ string: String, _ theme: Theme, x: CGFloat, base: CGFloat, width: CGFloat, color: Color? = nil
+) -> some View {
+    cap(string, .system(size: 11, weight: .medium), size: 11, color: color ?? theme.mute, x: x, base: base, width: width, trailing: true)
         .accessibilityHidden(true)
 }
 
 /// `string` cut in the middle with an ellipsis until it fits `width`, so the start and the end both show.
-func middleTruncated(_ string: String, _ font: NSFont, to width: CGFloat) -> String {
-    guard textWidth(string, font) > width else { return string }
-    var keep = string.count
-    while keep > 2 {
-        keep -= 1
-        let head = string.prefix((keep + 1) / 2), tail = string.suffix(keep / 2)
-        let candidate = "\(head)…\(tail)"
-        if textWidth(candidate, font) <= width { return candidate }
-    }
-    return "…"
+func middleTruncated(_ string: String, _ font: NSFont, to width: CGFloat, leastCut: Int = 1) -> String {
+    MiddleCut.apply(string, leastCut: leastCut) { textWidth($0, font) <= width }
 }
 
 /// `string` cut at the end with an ellipsis until it fits `width`, so the start, which says most, always shows.

@@ -51,11 +51,18 @@ struct HelpView: View {
         .accessibilityAddTraits(.isHeader)
     }
 
+    /// Runs between ** marks are set in bold: the term a paragraph defines.
+    private func runs(_ text: String) -> Text {
+        text.components(separatedBy: "**").enumerated().reduce(Text("")) { out, run in
+            Text("\(out)\(Text(run.element).font(HN.f(run.offset % 2 == 1 ? "Bold" : "Regular", 14)))")
+        }
+    }
+
     private func body(_ text: String, theme: Theme) -> some View {
-        Text(text)
-            .font(HN.f("Regular", 14)).lineSpacing(4).foregroundColor(theme.ink)
+        runs(text)
+            .lineSpacing(4).foregroundColor(theme.ink)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 8)
+            .padding(.top, 11)
     }
 
     private func keysTable(theme: Theme) -> some View {
@@ -64,7 +71,7 @@ struct HelpView: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(entry.0).font(HN.f("Regular", 13)).foregroundColor(theme.ink)
                     Spacer(minLength: 12)
-                    Text(entry.1).font(mono(12, .medium)).foregroundColor(theme.ink)
+                    Text(entry.1).font(.system(size: 11, weight: .medium)).tracking(0.5).foregroundColor(theme.ink)
                 }
                 .padding(.vertical, 8)
                 .overlay(alignment: .top) { Rectangle().fill(theme.hair).frame(height: 1) }

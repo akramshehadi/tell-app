@@ -136,16 +136,18 @@ struct AnswerControl: View {
     let focus: FocusID
     let action: () -> Void
 
-    /// A one-letter arrow keeps its 26 pt; a key name such as Esc is set no larger than the text beside it.
-    static func arrowSize(_ arrow: String, text size: CGFloat) -> CGFloat {
-        arrow.count > 1 ? min(26, size) : 26
+    /// A one-letter arrow is set large; a key name such as Esc is a small grey hint, as on an action row.
+    private static func isKeyName(_ arrow: String) -> Bool { arrow.count > 1 }
+
+    private static func arrowWidth(_ arrow: String) -> CGFloat {
+        isKeyName(arrow) ? textWidth(arrow, NSFont.systemFont(ofSize: 11, weight: .medium)) : hnWidth(arrow, "HelveticaNeue-Medium", 26)
     }
 
     /// The text gives way to the arrow at the right before it can run into it.
     static func fittedSize(_ text: String, arrow: String, w: CGFloat) -> CGFloat {
         var size: CGFloat = 28
         while size > 16 {
-            let room = w - 22 - 12 - 22 - hnWidth(arrow, "HelveticaNeue-Medium", arrowSize(arrow, text: size))
+            let room = w - 22 - 12 - 22 - arrowWidth(arrow)
             if hnWidth(text, "HelveticaNeue-Bold", size, tracking: -0.5 * size / 28) <= room { break }
             size -= 1
         }
@@ -164,8 +166,11 @@ struct AnswerControl: View {
             }
             let size = textSize ?? Self.fittedSize(text, arrow: arrow, w: w)
             cap(withX(text, theme, ink).font(HN.f("Bold", size)).tracking(-0.5 * size / 28), size: size, x: 22, base: 44)
-            let arrowSize = Self.arrowSize(arrow, text: size)
-            cap(arrow, HN.f("Medium", arrowSize), size: arrowSize, color: ink, x: 0, base: 44, width: w - 22, trailing: true)
+            if Self.isKeyName(arrow) {
+                shortcutHint(arrow, theme, x: 0, base: 44, width: w - 22, color: emphasis ? theme.onInk.opacity(0.6) : nil)
+            } else {
+                cap(arrow, HN.f("Medium", 26), size: 26, color: ink, x: 0, base: 44, width: w - 22, trailing: true)
+            }
         }
     }
 }

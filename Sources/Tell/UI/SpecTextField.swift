@@ -12,6 +12,8 @@ struct SpecTextField: NSViewRepresentable {
     /// The width the text has, and whether it is shown as being edited (the snapshots draw a caret without a real edit).
     let width: CGFloat
     var editing = false
+    /// The size the spec has at rest; the Bench sets A and B to one.
+    var restSize = SpecTextField.size
     let onFocusChange: (Bool) -> Void
     let onReturn: () -> Void
     /// Receives pasted text that spans lines. Returns true when it filled both fields.
@@ -38,8 +40,7 @@ struct SpecTextField: NSViewRepresentable {
         context.coordinator.parent = self
         if field.stringValue != text { field.stringValue = text }
         field.forcedEditing = editing
-        // At rest a spec that does not fit is set smaller, down to 10.5 pt, before it ends in an ellipsis.
-        field.restSize = fitMono(text, size: Self.size, avail: width - 2, floor: 10.5, weight: .medium)
+        field.restSize = restSize
         field.setAccessibilityLabel(label)
         field.setAccessibilityHelp(hint)
         field.setAccessibilityRole(.textField)
@@ -48,6 +49,12 @@ struct SpecTextField: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
     static let size: CGFloat = 14
+    static let restFloor: CGFloat = 10.5
+
+    /// At rest a spec that does not fit is set smaller, down to the floor, before it ends in an ellipsis.
+    static func fittedSize(_ text: String, width: CGFloat) -> CGFloat {
+        fitMono(text, size: size, avail: width - 2, floor: restFloor, weight: .medium)
+    }
     static let inkColor = NSColor.dynamic(light: 0x111111, dark: 0xF2F0EA)
 
     final class Coordinator: NSObject, NSTextFieldDelegate {

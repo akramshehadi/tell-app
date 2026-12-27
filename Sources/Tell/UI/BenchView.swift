@@ -20,16 +20,19 @@ struct BenchView: View {
         let grid = page.grid
         let layout = BenchLayout(height: page.height)
         let analysis = cache.analysis(for: model.draft)
+        let statusA = SpecStatus(analysis.a, text: model.draft.aText, prompt: prompt(for: "A"))
+        let statusB = SpecStatus(analysis.b, text: model.draft.bText, prompt: prompt(for: "B"))
+        let sizes = pairSizes(grid, statusA, statusB)
         Surface {
             if model.openedOnExample && !edited { hint(grid, layout) }
             SpecFieldView(
                 letter: "A", letterX: grid.x(1), fieldW: grid.w(5), lift: layout.lift, text: aBinding,
-                status: SpecStatus(analysis.a, text: model.draft.aText, prompt: prompt(for: "A")), promptSize: promptSize(grid), focused: field == "A", focus: $focus, onFocusChange: { field = $0 ? "A" : (field == "A" ? nil : field) },
+                status: statusA, promptSize: promptSize(grid), textSize: sizes.text, captionSize: sizes.caption, focused: field == "A", focus: $focus, onFocusChange: { field = $0 ? "A" : (field == "A" ? nil : field) },
                 onReturn: begin, onPasteLines: { paste($0, into: .a) })
             if model.draft.mode == .tell {
                 SpecFieldView(
                     letter: "B", letterX: grid.x(7), fieldW: grid.w(5), lift: layout.lift, text: bBinding,
-                    status: SpecStatus(analysis.b, text: model.draft.bText, prompt: prompt(for: "B")), promptSize: promptSize(grid), focused: field == "B", focus: $focus, onFocusChange: { field = $0 ? "B" : (field == "B" ? nil : field) },
+                    status: statusB, promptSize: promptSize(grid), textSize: sizes.text, captionSize: sizes.caption, focused: field == "B", focus: $focus, onFocusChange: { field = $0 ? "B" : (field == "B" ? nil : field) },
                     onReturn: begin, onPasteLines: { paste($0, into: .b) })
             } else {
                 limitDimension(grid, layout)
@@ -73,6 +76,18 @@ struct BenchView: View {
     private func promptSize(_ grid: Grid) -> CGFloat {
         let letters = model.draft.mode == .tell ? ["A", "B"] : ["A"]
         return letters.map { fitMono(prompt(for: $0), size: 12, avail: grid.w(5)) }.min() ?? 12
+    }
+
+    /// A and B are read side by side, so each is set at the smaller of the sizes the two would be fitted to alone.
+    private func pairSizes(_ grid: Grid, _ a: SpecStatus, _ b: SpecStatus) -> (text: CGFloat, caption: CGFloat) {
+        let tell = model.draft.mode == .tell
+        let lineWidth = SpecFieldView.lineWidth(fieldW: grid.w(5))
+        let texts = tell ? [model.draft.aText, model.draft.bText] : [model.draft.aText]
+        let lines = (tell ? [a, b] : [a]).flatMap { $0.fittedSizes(lineWidth: lineWidth) }
+        return (
+            CGFloat(SpecPairSize.shared(texts.map { Double(SpecTextField.fittedSize($0, width: grid.w(5))) }, floor: Double(SpecTextField.restFloor))),
+            CGFloat(SpecPairSize.shared(lines.map(Double.init), floor: Double(SpecFieldView.captionFloor)))
+        )
     }
 
     private func hint(_ grid: Grid, _ layout: BenchLayout) -> some View {

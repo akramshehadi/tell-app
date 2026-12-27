@@ -121,9 +121,8 @@ enum SelfTest {
         model.revealSkipRequested += 1
         await probeTree("tellResult")
         await checkMenus("result screen")
-        // Four random answers are all right once in sixteen runs. That verdict offers "Run 24 rounds" where
-        // "New test" would be, so the way back is the header link.
-        let wayBack = model.currentEntry.map { LogText.headline(of: $0) } == LogText.headline(.guessing) ? "New test" : "Bench"
+        // The header link on a fresh result is the Logbook, which opens on the entry just kept; the Bench is one link on.
+        let wayBack = "Logbook"
         var wayBackAttempts = 0
         while !SelfTestProbes.nodes(in: model.mainWindow).contains(where: { $0.label == wayBack }), wayBackAttempts < 20 {
             wayBackAttempts += 1
@@ -132,7 +131,8 @@ enum SelfTest {
         report["wayBackFromResult"] = wayBack
         report["wayBackAfterSeconds"] = Double(wayBackAttempts) * 0.5
         report["ax_tellResultLater"] = SelfTestProbes.summary(SelfTestProbes.nodes(in: model.mainWindow))
-        presses[wayBack] = await press(wayBack) && model.screen == .bench
+        presses["Logbook from a result"] = await press(wayBack) && model.screen == .logbook && model.selectedEntryID == tellEntry?.id
+        presses["Bench from the Logbook"] = await press("Bench") && model.screen == .bench
 
         // A Limit session: random answers until it finishes (at most 40 rounds).
         var limitRounds = 0

@@ -55,7 +55,7 @@ struct Header: View {
     private var nav: Nav? {
         switch model.screen {
         case .tell, .limit: return nil
-        case .bench:
+        case .bench, .tellResult, .limitResult:
             return Nav(
                 id: "logbook", title: "Logbook", hint: "Shows the tests you have kept.", enabled: model.canShow(.logbook),
                 action: { model.show(.logbook) })
@@ -63,7 +63,7 @@ struct Header: View {
             return Nav(
                 id: "logbook", title: "Logbook", hint: "Closes this entry and returns to the Logbook. Escape does the same.",
                 enabled: model.canCloseEntry, action: model.closeEntry)
-        case .logbook, .tellResult, .limitResult:
+        case .logbook:
             return Nav(
                 id: "bench", title: "Bench", hint: "Goes back to the Bench.", enabled: model.canShow(.bench),
                 action: { model.show(.bench) })

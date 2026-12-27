@@ -43,7 +43,7 @@ public enum LimitText {
     /// The same note as its two sentences, for a place too narrow to hold it on one line.
     public static var turnNoteLines: [String] {
         [
-            "A turn is a switch between right and wrong.",
+            "A turn is where the staircase changes direction.",
             "The test ends after \(LimitSession.maxReversals) turns, or \(LimitSession.maxTrials) rounds.",
         ]
     }

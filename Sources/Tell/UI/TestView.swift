@@ -151,7 +151,7 @@ struct TestView: View {
     // MARK: Footer
 
     private static let footerTracking: CGFloat = 1.6
-    private static let ends = "  \u{00B7}  Esc ends the test"
+    private static let ends = "  \u{00B7}  Esc, then E, ends the test"
     /// While the question is up, Escape keeps going and E ends the test.
     private static let endsWhileAsking = "  \u{00B7}  E ends the test  \u{00B7}  Esc keeps going"
 
@@ -196,6 +196,6 @@ struct TestView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "\(round). \(model.confirmingEnd ? "E ends the test. Escape keeps going." : "Escape ends the test.") \(right)")
+            "\(round). \(model.confirmingEnd ? "E ends the test. Escape keeps going." : "Escape, then E, ends the test.") \(right)")
     }
 }

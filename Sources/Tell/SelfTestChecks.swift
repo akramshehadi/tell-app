@@ -105,11 +105,13 @@ enum SelfTestChecks {
         record("logbookListToBench", pressed: await pressButton("Bench", model), expected: "bench")
 
         if let tellEntry {
+            model.selectedEntryID = tellEntry.id
             model.screen = .tellResult(tellEntry)
             await settle(400)
-            record("blindTestResultToBench", pressed: await pressButton("Bench", model), expected: "bench")
+            record("blindTestResultToLogbook", pressed: await pressButton("Logbook", model), expected: "logbook")
+            out.passes["header.blindTestResultSelectsItsEntry"] = model.selectedEntryID == tellEntry.id
         } else {
-            out.passes["header.blindTestResultToBench"] = false
+            out.passes["header.blindTestResultToLogbook"] = false
         }
 
         model.screen = .bench

@@ -3,12 +3,17 @@ import TellCore
 
 /// One ruled row of the Logbook. The text sits on the grid, flush with the title above it, and nothing is drawn
 /// outside the margins. The selected row is held between two ink rules, 2 pt thick, or 4 pt while the list has
-/// the keyboard focus, and its text stays in full ink. The rules are centred on the row's edges, so a selected row
+/// the keyboard focus, and its text stays in full ink. A small vermilion square in the left margin marks it too. The rules are centred on the row's edges, so a selected row
 /// is as tall as any other and the distance from rule to rule is the row's own height.
 struct LogbookRow: View {
     static let height: CGFloat = 56
     /// The clear space between the spec column and the count after it.
     static let gap: CGFloat = 12
+    /// The selected row's square sits in the left margin, this far from the text, so no text moves for it.
+    static let markerSize: CGFloat = 7
+    static let markerInset: CGFloat = 10
+    /// How far the list's scroll view reaches into each margin so the square is not clipped.
+    static let bleed: CGFloat = 24
 
     @Environment(\.theme) private var theme
     @Environment(\.page) private var page
@@ -59,6 +64,7 @@ struct LogbookRow: View {
                 let weight: CGFloat = focused ? 4 : 2
                 rect(0, -weight / 2, grid.content, weight, theme.ink)
                 rect(0, Self.height - weight / 2, grid.content, weight, theme.ink)
+                rect(-Self.markerInset - Self.markerSize, (Self.height - Self.markerSize) / 2, Self.markerSize, Self.markerSize, theme.accent)
             } else if showsRule {
                 rect(0, 0, grid.content, 1, theme.hair)
             }

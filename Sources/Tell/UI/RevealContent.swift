@@ -52,15 +52,16 @@ struct RevealContent: View {
 
     private var specsLine: some View {
         let grid = page.grid
-        let width = grid.w(6) - 40
-        let font = nsMono(12, .medium)
+        let stacked = layout.legendLines == 2
+        let width = stacked ? grid.content - 40 : grid.w(6) - 40
         return ZStack(alignment: .topLeading) {
             ForEach(0..<2, id: \.self) { index in
-                let x = grid.x(index == 0 ? 1 : 7)
-                let text = middleTruncated(index == 0 ? aText : bText, font, to: width)
-                rect(x, layout.specsBase - 8, 8, 8, index == 0 ? theme.amber : theme.blue)
-                label(index == 0 ? "A" : "B", theme, x: x + 20, base: layout.specsBase, size: 9, color: theme.ink, bold: true)
-                cap(text, mono(12, .medium), size: 12, color: theme.ink, x: x + 40, base: layout.specsBase)
+                let x = grid.x(index == 0 || stacked ? 1 : 7)
+                let base = layout.specsBase + (stacked && index == 1 ? RevealLayout.legendLineHeight : 0)
+                let text = middleTruncated(index == 0 ? aText : bText, RevealLayout.legendFont, to: width, leastCut: 4)
+                rect(x, base - 8, 8, 8, index == 0 ? theme.amber : theme.blue)
+                label(index == 0 ? "A" : "B", theme, x: x + 20, base: base, size: 9, color: theme.ink, bold: true)
+                cap(text, mono(12, .medium), size: 12, color: theme.ink, x: x + 40, base: base)
             }
         }
         .accessibilityElement(children: .ignore)

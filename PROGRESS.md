@@ -59,8 +59,8 @@ Round 5 is done and committed (rows 113 to 128 closed or dismissed, D22 and D23,
 
 `scratch/runself.sh <n> <data dir or -> [build dir]` runs a self-test with `caffeinate` and prints the failed checks. An Address Sanitizer build (`dd_asan/`) never gets past its own start-up on this machine, so do not wait for it. Delete `dd_asan/` at the deliver step.
 
-2. Round 6: two fresh reviewers on the new snapshot set. Repeat until one round finds no functional bug and no embarrassing visual flaw.
-3. Deliver: `README.md` exists as a draft and is not committed. It needs a `screenshots/` folder, a recheck of every claim (minimum window is 860x640, frame figures from D21) and the items in `NEEDS_HUMAN.md`. Then a clean-checkout build and launch with `-TellDataDirectory`, and a check against every DELIVER item.
+2. Round 6 is done (rows 130 to 139, D26). Two new reviewers found no functional bug and no embarrassing visual flaw, so the rounds stop here. Eight flaws were fixed after the round and checked by me in `scratch/snap22`: build with no warnings, 257 tests, 91 screenshots, no layout problems.
+3. Deliver: `README.md` exists as a draft and is not committed. It needs a `screenshots/` folder (the README links `screenshots/01-bench.png` and `screenshots/03-result.png`), a last recheck of every claim and the items in `NEEDS_HUMAN.md`. Then a clean-checkout build and launch with `-TellDataDirectory`, and a check against every DELIVER item. `Tell.xcodeproj` is committed from now on (D24).
 4. Hand checks owed if the screen unlocks are `NEEDS_HUMAN.md` item 7.
 5. Last, and only after everything above: the user asked on 2026-12-26 to push the repository to `git@github.com:akramshehadi/tell-app.git` with the akramshehadi identity and SSH key. Before pushing, rewrite author and committer on every commit to that identity, so the private address in the local commits is not published. Push `main` only. Never stage `video/`.
 

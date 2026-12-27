@@ -33,7 +33,7 @@ Where this file and the mockups disagree, this file wins.
 
 ## Settings (Cmd-Comma)
 
-A SwiftUI `Settings` scene in the Exam style, fixed width 480 pt, paper ground, ruled rows: `ROUNDS PER TEST` with the word choice `12 / 24`, `SOUNDS` `On / Off`, `DISCARD PLAYS WITH A LATE FRAME` `On / Off` with the grey line `A late frame changes the motion you saw. Discarded plays do not count.`, and `DATA` with the folder path in SF Mono, the line `Nothing leaves this Mac.` and a `Show in Finder` action (`NSWorkspace.activateFileViewerSelecting`). Changes apply at once and persist.
+A SwiftUI `Settings` scene in the Exam style, fixed width 480 pt, paper ground, ruled rows: `ROUNDS PER TEST` with the word choice `12 / 24`, `SOUNDS` `On / Off`, `DISCARD PLAYS WITH A LATE FRAME` `On / Off` with the grey line `A late frame changes the motion you saw. A discarded play is shown again.`, and `DATA` with the folder path in SF Mono, the line `Nothing leaves this Mac.` and a `Show in Finder` action (`NSWorkspace.activateFileViewerSelecting`). Changes apply at once and persist.
 
 ## Help (Help menu, `Tell Help`, Cmd-?)
 

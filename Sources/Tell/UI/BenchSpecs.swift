@@ -45,6 +45,21 @@ enum SpecStatus {
         case let .failure(error): self = .error(error.message, error.suggestion.map(Suggestion.init))
         }
     }
+
+    /// The size each caption line would have if it were alone in a line `lineWidth` wide.
+    func fittedSizes(lineWidth: CGFloat) -> [CGFloat] {
+        switch self {
+        case let .ok(summary, note):
+            return ([summary] + (note.map { [$0] } ?? [])).map { fitMono($0, size: SpecFieldView.captionMax, avail: lineWidth, floor: SpecFieldView.captionFloor) }
+        case .empty:
+            return []
+        case let .error(message, suggestion):
+            let message = fitMono(message, size: SpecFieldView.captionMax, avail: lineWidth, floor: SpecFieldView.captionFloor, weight: .semibold)
+            return [message] + (suggestion?.lines ?? []).map {
+                fitMono($0.text, size: SpecFieldView.captionMax, avail: lineWidth - textWidth($0.lead, nsMono(SpecFieldView.captionMax)), floor: SpecFieldView.captionFloor)
+            }
+        }
+    }
 }
 
 /// One spec: the letter, an editable mono field on an underline, and its status line.
@@ -61,11 +76,20 @@ struct SpecFieldView: View {
     let status: SpecStatus
     /// The size of the prompt under an empty field, shared by A and B so the two read alike.
     var promptSize: CGFloat?
+    /// The size of the spec at rest and of the lines under it, each shared by A and B so the two read as a pair.
+    var textSize: CGFloat = SpecTextField.size
+    var captionSize: CGFloat = SpecFieldView.captionMax
     let focused: Bool
     let focus: FocusID
     let onFocusChange: (Bool) -> Void
     let onReturn: () -> Void
     let onPasteLines: (String) -> Bool
+
+    static let captionMax: CGFloat = 12
+    static let captionFloor: CGFloat = 10
+
+    /// The status lines sit one marker's width right of the field and never past its right end, at any window size.
+    static func lineWidth(fieldW: CGFloat) -> CGFloat { fieldW - 17 }
 
     var body: some View {
         // The letter gives way before it can run into the field, which starts one grid pitch to its right.
@@ -81,7 +105,7 @@ struct SpecFieldView: View {
             label("Spec \(letter)", theme, x: fieldX, base: 107 + up).accessibilityHidden(true)
             SpecTextField(
                 text: $text, label: "Spec \(letter)", hint: "An animation to compare, such as a spring or a cubic bezier.",
-                width: fieldW, editing: on,
+                width: fieldW, editing: on, restSize: textSize,
                 onFocusChange: onFocusChange, onReturn: onReturn, onPasteLines: onPasteLines
             )
             .frame(width: fieldW, height: 20)
@@ -93,17 +117,16 @@ struct SpecFieldView: View {
         }
     }
 
-    /// The status lines sit one marker's width right of the field and never past its right end, at any window size.
-    private var lineWidth: CGFloat { fieldW - 17 }
+    private var lineWidth: CGFloat { Self.lineWidth(fieldW: fieldW) }
 
     @ViewBuilder private func statusLine(fieldX: CGFloat, up: CGFloat) -> some View {
         switch status {
         case let .ok(summary, note):
-            let summaryLine = fitLine(summary, size: 12, avail: lineWidth)
+            let summaryLine = fitLine(summary, size: captionSize, avail: lineWidth)
             rect(fieldX, 179 + up - (note == nil ? 0 : 18), 7, 7, theme.ink)
             cap(summaryLine.text, mono(summaryLine.size), size: summaryLine.size, color: theme.ink, x: fieldX + 17, base: 186 + up - (note == nil ? 0 : 18))
             if let note {
-                let noteLine = fitLine(note, size: 12, avail: lineWidth)
+                let noteLine = fitLine(note, size: captionSize, avail: lineWidth)
                 cap(noteLine.text, mono(noteLine.size), size: noteLine.size, color: theme.mute, x: fieldX + 17, base: 186 + up)
             }
         case let .empty(prompt):
@@ -112,7 +135,7 @@ struct SpecFieldView: View {
             cap(tailTruncated(prompt, nsMono(size), to: fieldW), mono(size), size: size, color: theme.mute, x: fieldX, base: 186 + up)
         case let .error(message, suggestion):
             frameRect(fieldX, 161 + up, 7, 7, theme.ink, 1)
-            let line = fitLine(message, size: 12, avail: lineWidth, weight: .semibold)
+            let line = fitLine(message, size: captionSize, avail: lineWidth, weight: .semibold)
             cap(line.text, mono(line.size, .semibold), size: line.size, color: theme.ink, x: fieldX + 17, base: 168 + up)
             if let suggestion {
                 ForEach(suggestion.lines.indices, id: \.self) { index in
@@ -123,13 +146,13 @@ struct SpecFieldView: View {
     }
 
     @ViewBuilder private func suggestionLine(_ line: Suggestion.Line, index: Int, fieldX: CGFloat, up: CGFloat) -> some View {
-        let leadWidth = textWidth(line.lead, nsMono(12))
-        let fitted = fitLine(line.text, size: 12, avail: lineWidth - leadWidth)
+        let leadWidth = textWidth(line.lead, nsMono(Self.captionMax))
+        let fitted = fitLine(line.text, size: captionSize, avail: lineWidth - leadWidth)
         let size = fitted.size
         let base = 186 + up + CGFloat(index) * 15
         let lead = Text(line.lead).foregroundColor(theme.mute)
         if let replacement = line.replacement {
-            let width = leadWidth * size / 12 + textWidth(fitted.text, nsMono(size))
+            let width = leadWidth * size / Self.captionMax + textWidth(fitted.text, nsMono(size))
             PlacedButton(
                 id: "suggest\(letter)\(index)", x: fieldX + 17, y: base - 16, w: min(width, lineWidth), h: 20,
                 label: "Use \(replacement)", hint: "Replaces spec \(letter) with this suggestion.", mark: .underline, focus: focus,

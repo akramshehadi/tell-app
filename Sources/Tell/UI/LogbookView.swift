@@ -93,6 +93,7 @@ struct LogbookView: View {
                         }
                         theme.ink.frame(width: grid.content, height: 1).frame(maxWidth: .infinity, alignment: .center)
                     }
+                    .padding(.horizontal, LogbookRow.bleed)
                 }
                 .scrollIndicators(.automatic)
                 .onChange(of: model.selectedEntryID) { _, id in
@@ -100,8 +101,8 @@ struct LogbookView: View {
                 }
                 .onAppear { if let id = model.selectedEntryID { proxy.scrollTo(id) } }
             }
-            .frame(width: grid.content, height: max(56, actionsY - 14 - listTop))
-            .offset(x: grid.margin, y: listTop)
+            .frame(width: grid.content + 2 * LogbookRow.bleed, height: max(56, actionsY - 14 - listTop))
+            .offset(x: grid.margin - LogbookRow.bleed, y: listTop)
             .focusable()
             .focused($focus, equals: "list")
             .focusEffectDisabled()

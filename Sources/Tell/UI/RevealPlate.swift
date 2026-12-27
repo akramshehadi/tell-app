@@ -99,8 +99,8 @@ struct RevealPlate: View {
     private func drawGap(_ context: GraphicsContext, _ mark: PlateGeometry.GapMark, growth: Double) {
         let xa = axis.x(mark.aOffset), xb = axis.x(mark.bOffset)
         let dash = StrokeStyle(lineWidth: 1.5, dash: [4, 3])
-        // Over its own colour the dashes would vanish into the settled exposure, so each dash gets a paper rim.
-        let rim = StrokeStyle(lineWidth: 3.5, dash: [4, 3])
+        // Over the exposures the dashes would vanish into their own colour, so they run on a continuous paper knockout.
+        let rim = StrokeStyle(lineWidth: 4)
         for (x, y, colour) in [(xa, layout.aY, theme.amber), (xb, layout.bY, theme.blue)] {
             context.stroke(box(x, y), with: .color(theme.bg), style: rim)
             context.stroke(box(x, y), with: .color(colour), style: dash)

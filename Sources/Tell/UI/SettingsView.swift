@@ -34,7 +34,7 @@ struct SettingsView: View {
             choiceRow(
                 2, theme: theme, title: "Discard plays with a late frame", options: [("On", true), ("Off", false)],
                 selected: model.settings.discardLatePlays, hint: "Throws away a play in which the display dropped a frame.",
-                note: "A late frame changes the motion you saw. Discarded plays do not count."
+                note: "A late frame changes the motion you saw. A discarded play is shown again."
             ) { value in model.updateSettings { $0.discardLatePlays = value } }
             dataRow(theme: theme)
         }

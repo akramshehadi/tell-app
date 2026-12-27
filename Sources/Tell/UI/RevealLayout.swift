@@ -41,12 +41,23 @@ struct RevealLayout {
     let strokeBottom: CGFloat
     let actionsY: CGFloat
     let actionsHeight: CGFloat
+    /// One when A and B stand side by side under the plate, two when they are stacked, A above B.
+    let legendLines: Int
 
     var mid: CGFloat { (aY + bY) / 2 }
     var strokeTop: CGFloat { strokeBottom - tallHeight }
 
+    static let legendFont = nsMono(12, .medium)
+    static let legendLineHeight: CGFloat = 18
+
+    /// The two specs stand side by side while each fits its half of the page whole; otherwise A is set above B, each on a full line.
+    static func legendLines(page: Page, aText: String, bText: String) -> Int {
+        let half = page.grid.w(6) - 40
+        return [aText, bText].contains { textWidth($0, legendFont) > half } ? 2 : 1
+    }
+
     /// `foot` replaces the action row with a bare strip of that height at the bottom, as on the saved card.
-    init(page: Page, headlineFit: CGFloat, hasNote: Bool = false, foot: CGFloat? = nil) {
+    init(page: Page, headlineFit: CGFloat, hasNote: Bool = false, foot: CGFloat? = nil, legendLines: Int = 1) {
         let h = page.height
         let room = ease(h, 540, 740)
         // The same action row and margin as the Limit result, so every result sits on the page the same way.
@@ -58,7 +69,8 @@ struct RevealLayout {
             : page.width >= 1000 ? [104, DisplayLine.titleSize, DisplayLine.floorSize] : [DisplayLine.titleSize, DisplayLine.floorSize]
         func make(_ size: CGFloat, _ t: CGFloat, _ extra: CGFloat) -> RevealLayout {
             RevealLayout(
-                size: size, hasNote: hasNote, t: t, extra: extra, actionsY: actionsY, actionsHeight: actionsHeight)
+                size: size, hasNote: hasNote, t: t, extra: extra, actionsY: actionsY, actionsHeight: actionsHeight,
+                legendLines: legendLines)
         }
         for step in steps {
             let size = min(step, headlineFit)
@@ -75,7 +87,10 @@ struct RevealLayout {
     /// Where the strokes end plus the gap to the actions: the whole stack, which the solver fits to the actions' y.
     private let stackBottom: CGFloat
 
-    private init(size: CGFloat, hasNote: Bool, t: CGFloat, extra: CGFloat, actionsY: CGFloat, actionsHeight: CGFloat) {
+    private init(
+        size: CGFloat, hasNote: Bool, t: CGFloat, extra: CGFloat, actionsY: CGFloat, actionsHeight: CGFloat, legendLines: Int
+    ) {
+        self.legendLines = legendLines
         headlineSize = size
         headlineBase = DisplayLine.base(size: size)
         noteSize = DisplayLine.subtitleSize(t)
@@ -89,7 +104,7 @@ struct RevealLayout {
         axisY = bY + lerp(34, 42, t) + extra * 0.1
         tickLabelBase = axisY + 22
         specsBase = tickLabelBase + lerp(18, 34, t) + extra * 0.1
-        roundsBase = specsBase + lerp(20, 34, t) + extra * 0.1
+        roundsBase = specsBase + lerp(20, 34, t) + extra * 0.1 + CGFloat(legendLines - 1) * Self.legendLineHeight
         tallHeight = lerp(16, 32, t)
         shortHeight = lerp(8, 14, t)
         strokeBottom = roundsBase + lerp(8, 10, t) + tallHeight

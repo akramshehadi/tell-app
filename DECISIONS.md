@@ -218,3 +218,45 @@ I briefed an implementer on issues 116 to 127 and checked the result myself (bui
 
 - **The Limit statement on the Bench is two lines and no longer says "Say which was quicker."** It reads "You will see two plays, A and B." and "Both are your spec, one of them altered." A third line does not fit at 860 by 640 without moving Begin, and the test screen asks the question itself in 44 pt ("Which was quicker?" or "Which was bouncier?"). The Bench line now says what will be shown, the test screen says what to answer.
 - **The Limit note sits above the rule, in the B column.** "Spec A only, played twice, one play changed." stands under the Duration and Bounce choices, where spec B's readout stands in a blind test. That keeps the rule under the specs at the same height in both modes, which was the point of issue 119. `LayoutReport` now fails a snapshot run if the two rules differ.
+
+## D24. The Xcode project is checked in
+
+The brief asks for "full source and Xcode project". Until now `Tell.xcodeproj` was generated from `project.yml` by xcodegen and ignored by git, so a clean checkout could not be built without installing a tool. The generated project holds no user paths and no user state (I searched it for the home folder and the account name and found neither), so it is now committed. `project.yml` stays the source of truth. After adding or removing a source file, run `xcodegen generate` and commit the result. The final clean-checkout build uses the committed project as it is, without xcodegen, to prove that it works.
+
+## D25. How the push to GitHub is done
+
+The user asked, on 2026-12-26, for the finished repository to be pushed to `git@github.com:akramshehadi/tell-app.git` with the akramshehadi identity and SSH key. That request overrides the brief's "do not publish or upload anything" for this one push. Three choices follow from what is on the machine.
+
+- **The remote is reached through the SSH host alias this Mac has for that identity.** It is the same repository. The alias makes git use the key, the name and the address that belong to the akramshehadi identity.
+- **The commits are re-authored before the push.** The machine's git settings forbid commits without an explicit identity, so at preflight I set a local name and a private e-mail address to be able to commit at all. Every local commit carried that private address. Publishing it would leak it. Nothing had been pushed, so author and committer on all commits are rewritten to the akramshehadi identity (a GitHub no-reply address) and the local override is removed. The old history stays in a local backup ref that is never pushed.
+- **Only `main` is pushed.** No tags, no backup ref, and the `video/` folder, which is not mine, is never staged.
+
+## D26. Round 6: the stop condition is met, and what I still changed
+
+Two new reviewers read the 90 screenshots of `scratch/snap19`. Neither had seen the app before.
+
+- The first-time user found no blocker, 12 points of friction and 24 nits. They understood the blind test in ten seconds, said they would open the app again and would show a friend the card. They did not understand Limit without Help.
+- The designer found nothing embarrassing: 7 flaws and 3 nits. Quoted: "Remarkable, not merely competent; the test screen, the reveal and the exposures plate could stand next to an Apple Design Award winner", and also "not finished at the edges: the minimum window, Help and one inconsistent annotation". They rechecked every binomial figure, every gap figure and the Limit arithmetic and found them right.
+
+The one thing both called wrong on a result screen ("TURNS 3" over seven changes of direction) was a hand-typed snapshot sample, not app logic (issue 130). So round 6 found no functional bug and no embarrassing visual flaw, which is the brief's condition for stopping the rounds.
+
+I fixed the flaws anyway (issues 130 to 137) and checked each fix myself in `scratch/snap22`: build with no warnings, 257 tests, 91 screenshots, no layout problems, self-test clean. I did not run a seventh pair of reviewers on these fixes. They are eight small drawing and wording changes, each one seen by me in the screenshot the reviewer named.
+
+Reversed from D22:
+
+- **The selected Logbook row now carries a vermilion square in the margin.** D22 kept two rules as the only mark. Two more reviewers who had never seen the app read the rules as a table division. Four readers out of four is evidence, not taste.
+
+Changed in behaviour:
+
+- **A fresh result links to the Logbook, not the Bench.** The header already said "Kept in the logbook". File > New Test, Command-N, Command-1 and the result's own action row still lead to the Bench.
+
+Decided against, with reasons:
+
+- **Limit keeps calling its two plays A and B.** Naming them "base" and "changed" would tell the user which is which, and the test is blind.
+- **"1 of 8 turns" stays in the footer.** The line beside it now defines a turn, and how a run ends is in Help.
+- **The exposure interval is explained in Help only.** The plate is the one place where a caption would sit on top of the picture.
+- **Still no on-screen hint for Command-Z** (D22).
+- **The plate keeps colour for A and B, the Bench keeps solid and dashed** (D11). Colour is held back for results so that the Bench and the test stay black, white and one red.
+- **"the smallest you can feel" stays** (D21). The longer wording wraps at the smallest window.
+
+The verdict I stand behind: the blind test, the reveal and the plate are the remarkable part and two independent pairs of reviewers said so. Limit is correct and useful but needs Help to be understood. Help, Settings and the Logbook list are plain. The README says this.
